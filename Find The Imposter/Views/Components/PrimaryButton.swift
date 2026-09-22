@@ -44,12 +44,18 @@ struct PrimaryButton: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(
-                RoundedRectangle(cornerRadius: Constants.buttonCornerRadius)
-                    .fill(backgroundGradient)
+                RoundedRectangle(
+                    cornerRadius: Constants.buttonCornerRadius,
+                    style: .continuous
+                )
+                .fill(backgroundGradient)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: Constants.buttonCornerRadius)
-                    .strokeBorder(.white.opacity(0.2), lineWidth: 1)
+                RoundedRectangle(
+                    cornerRadius: Constants.buttonCornerRadius,
+                    style: .continuous
+                )
+                .strokeBorder(.white.opacity(0.2), lineWidth: 1)
             )
             .opacity(isDisabled ? 0.5 : 1.0)
         }
