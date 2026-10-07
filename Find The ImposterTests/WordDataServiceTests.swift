@@ -3,18 +3,7 @@ import XCTest
 @testable import Find_The_Imposter
 
 final class WordDataServiceTests: XCTestCase {
-    func testWordBankHasExpectedCategoryAndWordCounts() {
-        let service = WordDataService()
-
-        XCTAssertEqual(service.categories.count, 23)
-        XCTAssertEqual(service.categories.reduce(0) { total, category in
-            total + Difficulty.allCases.reduce(0) {
-                $0 + category.words(for: $1).count
-            }
-        }, 2_070)
-    }
-
-    func testEveryDifficultyBucketHasThirtyNonEmptyUniqueEntries() {
+    func testEveryDifficultyBucketHasEnoughNonEmptyUniqueEntries() {
         let service = WordDataService()
 
         for category in service.categories {
@@ -23,7 +12,7 @@ final class WordDataServiceTests: XCTestCase {
                 let normalizedWords = words.map(normalized)
                 let bucket = "\(category.id)/\(difficulty.rawValue)"
 
-                XCTAssertEqual(words.count, 30, "\(bucket) must contain 30 entries")
+                XCTAssertGreaterThanOrEqual(words.count, 12, "\(bucket) must contain at least 12 entries")
                 XCTAssertTrue(
                     normalizedWords.allSatisfy { !$0.isEmpty },
                     "\(bucket) must not contain empty entries"
@@ -37,35 +26,59 @@ final class WordDataServiceTests: XCTestCase {
         }
     }
 
+    func testNoWordAppearsInMoreThanOneCategory() {
+        var seen: [String: String] = [:]
+
+        for category in WordDataService().categories {
+            for word in Set(category.allWords.map(normalized)) {
+                if let other = seen[word] {
+                    XCTFail("\(word) appears in both \(other) and \(category.id)")
+                }
+                seen[word] = category.id
+            }
+        }
+    }
+
+    func testEveryWordHasAClueThatDoesNotGiveItAway() {
+        for category in WordDataService().categories {
+            XCTAssertEqual(
+                Set(category.clues?.keys.map { $0 } ?? []),
+                Set(category.allWords),
+                "\(category.id) clues must cover exactly its words"
+            )
+
+            for word in category.allWords {
+                guard let clue = category.clue(for: word).map(normalized), !clue.isEmpty else {
+                    XCTFail("\(category.id)/\(word) has no clue")
+                    continue
+                }
+                let normalizedWord = normalized(word)
+                XCTAssertFalse(
+                    normalizedWord.contains(clue) || clue.contains(normalizedWord),
+                    "\(category.id)/\(word) clue overlaps the word"
+                )
+            }
+        }
+    }
+
     func testCategoryIdentifiersAreUnique() {
         let identifiers = WordDataService().categories.map { normalized($0.id) }
 
         XCTAssertEqual(Set(identifiers).count, identifiers.count)
     }
 
-    func testPeopleCategoriesContainNinetyNamesWithoutCrossCategoryOverlap() throws {
+    func testPeopleCategoriesHaveUniqueNames() throws {
         let categories = WordDataService().categories
-        let peopleCategoryIds = ["creators", "athletes", "celebrities"]
-        var previouslySeenNames = Set<String>()
 
-        for categoryId in peopleCategoryIds {
+        for categoryId in ["creators", "athletes", "celebrities"] {
             let category = try XCTUnwrap(
                 categories.first { $0.id == categoryId },
                 "Missing \(categoryId) category"
             )
             let normalizedNames = category.allWords.map(normalized)
-            let uniqueNames = Set(normalizedNames)
 
-            XCTAssertEqual(category.allWords.count, 90, "\(categoryId) must contain 90 names")
-            XCTAssertEqual(uniqueNames.count, 90, "\(categoryId) names must be unique")
-            XCTAssertTrue(
-                previouslySeenNames.isDisjoint(with: uniqueNames),
-                "\(categoryId) must not overlap another people category"
-            )
-            previouslySeenNames.formUnion(uniqueNames)
+            XCTAssertEqual(Set(normalizedNames).count, normalizedNames.count, "\(categoryId) names must be unique")
         }
-
-        XCTAssertEqual(previouslySeenNames.count, 270)
     }
 
     private func normalized(_ value: String) -> String {

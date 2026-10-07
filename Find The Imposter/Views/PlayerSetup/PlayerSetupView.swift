@@ -19,8 +19,6 @@ struct PlayerSetupView: View {
     }
 
     var body: some View {
-        @Bindable var viewModel = viewModel
-
         // Access hash to establish dependency on all player names
         let _ = allPlayerNamesHash
 
@@ -39,67 +37,24 @@ struct PlayerSetupView: View {
             .padding(.top, 20)
             .padding(.bottom, 16)
 
-            // Player List
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    ForEach(viewModel.players.indices, id: \.self) { index in
-                        PlayerRowView(
-                            playerNumber: index + 1,
-                            name: $viewModel.players[index].name,
-                            canRemove: viewModel.players.count > Constants.minPlayers,
-                            isFocused: focusedPlayerIndex == index,
-                            onRemove: {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    viewModel.removePlayer(at: index)
-                                }
-                            },
-                            onSubmit: {
-                                if index < viewModel.players.count - 1 {
-                                    focusedPlayerIndex = index + 1
-                                } else {
-                                    focusedPlayerIndex = nil
-                                }
-                            }
-                        )
-                        .focused($focusedPlayerIndex, equals: index)
-                        .staggeredAnimation(index: index)
-                    }
-
-                    // Add Player Button
-                    if viewModel.players.count < Constants.maxPlayers {
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                viewModel.addPlayer()
-                            }
-                            // Focus the new player after a brief delay
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                focusedPlayerIndex = viewModel.players.count - 1
-                            }
-                        } label: {
-                            HStack {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.title2)
-                                Text("Add Player")
-                                    .font(.headline)
-                            }
-                            .foregroundStyle(.purple)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(
-                                RoundedRectangle(cornerRadius: Constants.cornerRadius)
-                                    .fill(Color.purple.opacity(0.1))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: Constants.cornerRadius)
-                                            .strokeBorder(Color.purple.opacity(0.3), style: StrokeStyle(lineWidth: 2, dash: [8]))
-                                    )
-                            )
-                        }
-                        .buttonStyle(.bounce)
-                        .padding(.top, 8)
-                    }
+            Picker("Name entry", selection: Binding(
+                get: { viewModel.settings.enterNamesWhilePassing },
+                set: { enterWhilePassing in
+                    focusedPlayerIndex = nil
+                    viewModel.settings.enterNamesWhilePassing = enterWhilePassing
                 }
-                .padding(.horizontal, Constants.largePadding)
-                .padding(.bottom, 100)
+            )) {
+                Text("Enter Names Now").tag(false)
+                Text("Names as We Go").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, Constants.largePadding)
+            .padding(.bottom, 16)
+
+            if viewModel.settings.enterNamesWhilePassing {
+                playerCountSection
+            } else {
+                playerList
             }
 
             Spacer()
@@ -146,6 +101,109 @@ struct PlayerSetupView: View {
                 .frame(height: 100)
                 .offset(y: -50)
             )
+        }
+    }
+
+    // MARK: - Sections
+
+    /// Names as We Go: only the table size is set here; names come on the pass-phone screen
+    private var playerCountSection: some View {
+        VStack(spacing: 16) {
+            CountPicker(
+                count: Binding(
+                    get: { viewModel.players.count },
+                    set: { viewModel.setPlayerCount($0) }
+                ),
+                range: Constants.minPlayers...Constants.maxPlayers,
+                accessibilityNoun: "player count"
+            )
+
+            Text("Each player types their name when the phone reaches them, right before they see their card.")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.6))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                .fill(Color.elevatedBackground)
+        )
+        .padding(.horizontal, Constants.largePadding)
+    }
+
+    @ViewBuilder
+    private var playerList: some View {
+        @Bindable var viewModel = viewModel
+
+        // Player List (at most 12 rows, so a plain VStack keeps every row focusable)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(viewModel.players.indices, id: \.self) { index in
+                        PlayerRowView(
+                            playerNumber: index + 1,
+                            name: $viewModel.players[index].name,
+                            canRemove: viewModel.players.count > Constants.minPlayers,
+                            isFocused: focusedPlayerIndex == index,
+                            onRemove: {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    viewModel.removePlayer(at: index)
+                                }
+                            },
+                            onSubmit: {
+                                if index < viewModel.players.count - 1 {
+                                    focusedPlayerIndex = index + 1
+                                } else {
+                                    focusedPlayerIndex = nil
+                                }
+                            }
+                        )
+                        .focused($focusedPlayerIndex, equals: index)
+                        .staggeredAnimation(index: index)
+                        .id(index)
+                    }
+
+                    // Add Player Button
+                    if viewModel.players.count < Constants.maxPlayers {
+                        Button {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                viewModel.addPlayer()
+                            }
+                            // Bring the new row into view, then focus it once it has been inserted
+                            let newIndex = viewModel.players.count - 1
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                withAnimation { proxy.scrollTo(newIndex, anchor: .center) }
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                focusedPlayerIndex = newIndex
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.title2)
+                                Text("Add Player")
+                                    .font(.headline)
+                            }
+                            .foregroundStyle(.purple)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(
+                                RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                                    .fill(Color.purple.opacity(0.1))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                                            .strokeBorder(Color.purple.opacity(0.3), style: StrokeStyle(lineWidth: 2, dash: [8]))
+                                    )
+                            )
+                        }
+                        .buttonStyle(.bounce)
+                        .padding(.top, 8)
+                    }
+                }
+                .padding(.horizontal, Constants.largePadding)
+                .padding(.bottom, 100)
+            }
         }
     }
 }

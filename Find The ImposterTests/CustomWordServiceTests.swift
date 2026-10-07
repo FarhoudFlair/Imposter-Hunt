@@ -73,22 +73,6 @@ final class CustomWordServiceTests: XCTestCase {
         XCTAssertEqual(addedWord.word, word)
     }
 
-    func testLegacyWordDecodesWithoutCategory() throws {
-        let legacyJSON = """
-        {
-          "id": "00000000-0000-0000-0000-000000000001",
-          "word": "Legacy Word",
-          "difficulty": "kids"
-        }
-        """
-
-        let decoded = try JSONDecoder().decode(CustomWord.self, from: Data(legacyJSON.utf8))
-
-        XCTAssertEqual(decoded.word, "Legacy Word")
-        XCTAssertEqual(decoded.difficulty, .kids)
-        XCTAssertNil(decoded.categoryId)
-    }
-
     func testInvalidLegacyEntriesRemainStoredButAreExcludedFromGameplay() throws {
         let defaults = makeDefaults()
         let rawWords = [
@@ -135,7 +119,7 @@ final class CustomWordServiceTests: XCTestCase {
         XCTAssertFalse(service.hasWords)
     }
 
-    func testTaggedWordReturnsItsBuiltInCategoryForHints() {
+    func testTaggedWordReturnsItsBuiltInCategory() {
         let service = CustomWordService(defaults: makeDefaults())
 
         let result = service.addWord("Otter", difficulty: .kids, categoryId: "animals")
@@ -145,5 +129,73 @@ final class CustomWordServiceTests: XCTestCase {
         }
         XCTAssertEqual(word.categoryId, "animals")
         XCTAssertEqual(service.usableWords.first?.categoryId, "animals")
+    }
+
+    func testClueIsTrimmedBlankClueIsDroppedAndLongClueIsRejected() {
+        let service = CustomWordService(defaults: makeDefaults())
+
+        guard case let .added(clued) = service.addWord("Otter", difficulty: .kids, clue: "  River  ") else {
+            return XCTFail("Expected the clued word to be added")
+        }
+        XCTAssertEqual(clued.clue, "River")
+
+        guard case let .added(blank) = service.addWord("Beaver", difficulty: .kids, clue: " \n ") else {
+            return XCTFail("Expected the word with a blank clue to be added")
+        }
+        XCTAssertNil(blank.clue)
+
+        let longClue = String(repeating: "a", count: Constants.maxCustomWordLength + 1)
+        XCTAssertEqual(
+            service.addWord("Badger", difficulty: .kids, clue: longClue),
+            .clueTooLong(maximum: Constants.maxCustomWordLength)
+        )
+        XCTAssertEqual(service.wordCount, 2)
+    }
+
+    func testWordsSavedBeforeCluesStillDecode() throws {
+        let defaults = makeDefaults()
+        let legacyJSON = #"[{"id":"7C9E6679-7425-40DE-944B-E07FC1F90AE7","word":"Otter","difficulty":"kids"}]"#
+        defaults.set(Data(legacyJSON.utf8), forKey: "customWords")
+
+        let word = try XCTUnwrap(CustomWordService(defaults: defaults).usableWords.first)
+        XCTAssertEqual(word.word, "Otter")
+        XCTAssertNil(word.clue)
+        XCTAssertNil(word.categoryId)
+    }
+
+    func testClueThatContainsTheWordIsRejected() {
+        let service = CustomWordService(defaults: makeDefaults())
+
+        XCTAssertEqual(service.addWord("Otter", difficulty: .kids, clue: "Sea otter"), .clueRevealsWord)
+        XCTAssertEqual(service.addWord("Ice Cream", difficulty: .kids, clue: "ice"), .clueRevealsWord)
+        XCTAssertEqual(service.addWord("Café", difficulty: .kids, clue: "CAFE"), .clueRevealsWord)
+        XCTAssertEqual(service.wordCount, 0)
+    }
+
+    func testUnknownDifficultyKeepsTheWordInsteadOfDroppingTheList() throws {
+        let defaults = makeDefaults()
+        let json = #"""
+        [{"id":"7C9E6679-7425-40DE-944B-E07FC1F90AE7","word":"Otter","difficulty":"expert"},
+         {"id":"not-a-uuid","word":"Broken","difficulty":"kids"},
+         {"id":"16FD2706-8BAF-433B-82EB-8C7FADA847DA","word":"Beaver","difficulty":"kids"}]
+        """#
+        defaults.set(Data(json.utf8), forKey: "customWords")
+
+        let service = CustomWordService(defaults: defaults)
+
+        XCTAssertEqual(service.customWords.map(\.word), ["Otter", "Beaver"])
+        XCTAssertEqual(service.customWords.first?.difficulty, .medium)
+    }
+
+    func testUnreadableStorageIsBackedUpBeforeItCanBeOverwritten() {
+        let defaults = makeDefaults()
+        let garbage = Data("not json".utf8)
+        defaults.set(garbage, forKey: "customWords")
+
+        let service = CustomWordService(defaults: defaults)
+        service.addWord("Otter", difficulty: .kids)
+
+        XCTAssertEqual(defaults.data(forKey: "customWordsUnreadableBackup"), garbage)
+        XCTAssertEqual(service.customWords.map(\.word), ["Otter"])
     }
 }

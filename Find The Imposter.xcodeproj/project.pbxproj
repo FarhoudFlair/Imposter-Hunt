@@ -42,6 +42,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		1DE06BAE51C14C8BAEC30F50 /* Find The ImposterUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Find The ImposterUITests";
+			sourceTree = "<group>";
+		};
 		23D8CDE12F05071200D473D4 /* Find The Imposter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -53,11 +58,6 @@
 		8B5FE55188F143A88CFF56D2 /* Find The ImposterTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "Find The ImposterTests";
-			sourceTree = "<group>";
-		};
-		1DE06BAE51C14C8BAEC30F50 /* Find The ImposterUITests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Find The ImposterUITests";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -110,6 +110,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1029DF0447904A3AA135E332 /* Find The ImposterUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B007D18DE9014AED95530AA4 /* Build configuration list for PBXNativeTarget "Find The ImposterUITests" */;
+			buildPhases = (
+				F7E6F1DA002B4941955E0565 /* Sources */,
+				4FA447D8698348D6A8CCA3F5 /* Frameworks */,
+				598137DA673D4725BFA45DC2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5B383363EAC54CBB88C4D6F4 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				1DE06BAE51C14C8BAEC30F50 /* Find The ImposterUITests */,
+			);
+			name = "Find The ImposterUITests";
+			packageProductDependencies = (
+			);
+			productName = "Find The ImposterUITests";
+			productReference = 9FDE2210F0EF4F13A1F2C442 /* Find The ImposterUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		23D8CDDE2F05071200D473D4 /* Find The Imposter */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 23D8CDEA2F05071500D473D4 /* Build configuration list for PBXNativeTarget "Find The Imposter" */;
@@ -155,29 +178,6 @@
 			productReference = 94A2FB205CB9409EAAB046FE /* Find The ImposterTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		1029DF0447904A3AA135E332 /* Find The ImposterUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = B007D18DE9014AED95530AA4 /* Build configuration list for PBXNativeTarget "Find The ImposterUITests" */;
-			buildPhases = (
-				F7E6F1DA002B4941955E0565 /* Sources */,
-				4FA447D8698348D6A8CCA3F5 /* Frameworks */,
-				598137DA673D4725BFA45DC2 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				5B383363EAC54CBB88C4D6F4 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				1DE06BAE51C14C8BAEC30F50 /* Find The ImposterUITests */,
-			);
-			name = "Find The ImposterUITests";
-			packageProductDependencies = (
-			);
-			productName = "Find The ImposterUITests";
-			productReference = 9FDE2210F0EF4F13A1F2C442 /* Find The ImposterUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -188,14 +188,14 @@
 				LastSwiftUpdateCheck = 1640;
 				LastUpgradeCheck = 1640;
 				TargetAttributes = {
+					1029DF0447904A3AA135E332 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 23D8CDDE2F05071200D473D4;
+					};
 					23D8CDDE2F05071200D473D4 = {
 						CreatedOnToolsVersion = 16.4;
 					};
 					4420407D8CA34E7FBFACF423 = {
-						CreatedOnToolsVersion = 16.4;
-						TestTargetID = 23D8CDDE2F05071200D473D4;
-					};
-					1029DF0447904A3AA135E332 = {
 						CreatedOnToolsVersion = 16.4;
 						TestTargetID = 23D8CDDE2F05071200D473D4;
 					};
@@ -410,8 +410,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 23TQMQNW28;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -429,6 +430,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-Imposter";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -440,8 +442,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 23TQMQNW28;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -459,43 +462,10 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-Imposter";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Release;
-		};
-		5F824E882C7E427CB9206AA3 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 23TQMQNW28;
-				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-ImposterTests";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Find The Imposter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Find The Imposter";
-			};
-			name = Debug;
-		};
-		9946C2A845114246BAF22FC8 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 23TQMQNW28;
-				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-ImposterTests";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Find The Imposter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Find The Imposter";
 			};
 			name = Release;
 		};
@@ -515,6 +485,23 @@
 			};
 			name = Debug;
 		};
+		5F824E882C7E427CB9206AA3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 23TQMQNW28;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-ImposterTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Find The Imposter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Find The Imposter";
+			};
+			name = Debug;
+		};
 		5FAF39B336334AA9ADD6C341 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -531,9 +518,35 @@
 			};
 			name = Release;
 		};
+		9946C2A845114246BAF22FC8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 23TQMQNW28;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-ImposterTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Find The Imposter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Find The Imposter";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		1CD231646A2B48BD9BA07F75 /* Build configuration list for PBXNativeTarget "Find The ImposterTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F824E882C7E427CB9206AA3 /* Debug */,
+				9946C2A845114246BAF22FC8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		23D8CDDA2F05071200D473D4 /* Build configuration list for PBXProject "Find The Imposter" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -548,15 +561,6 @@
 			buildConfigurations = (
 				23D8CDEB2F05071500D473D4 /* Debug */,
 				23D8CDEC2F05071500D473D4 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		1CD231646A2B48BD9BA07F75 /* Build configuration list for PBXNativeTarget "Find The ImposterTests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				5F824E882C7E427CB9206AA3 /* Debug */,
-				9946C2A845114246BAF22FC8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

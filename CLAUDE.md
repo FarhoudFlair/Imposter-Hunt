@@ -45,7 +45,7 @@ var selectedDifficulties: Set<Difficulty> {
 | File | Purpose |
 |------|---------|
 | `GameViewModel.swift` | Central state: players, roles, word selection, phase transitions |
-| `GameSettings.swift` | Persisted settings with in-memory backing + HintMode enum + hasSeenOnboarding |
+| `GameSettings.swift` | Persisted settings with in-memory backing + CategoryMode/ClueMode enums + hasSeenOnboarding |
 | `CustomWordService.swift` | User-created words with UserDefaults persistence |
 | `FlippableCardView.swift` | Gesture-controlled 3D card flip animation |
 | `WordDataService.swift` | Loads `WordData.json`, random word selection by category/difficulty |
@@ -53,13 +53,19 @@ var selectedDifficulties: Set<Difficulty> {
 ### Game Flow
 Home → Player Setup (3-12 names) → Game Settings → Role Reveal (pass phone) → Start Game → End Game (reveal imposters, then word)
 
-### Imposter Hint Modes
+- Player Setup has two modes, persisted as `enterNamesWhilePassing`: enter all names up front, or set a player count and have each player type a required name on the pass-phone screen. A name is asked for only while it is blank, so names carry into Play Again and later rounds.
+- Imposters are capped at `max(1, players / 3)` so the crew always outnumbers them.
+- Role cards look identical for both roles (same color, border, and glow); only the text and icon differ, so the role can't be read from across the table.
+
+### Category and Clue Modes
 ```swift
-enum HintMode { case off, always, onlyIfStarts }
+enum CategoryMode { case off, imposters, imposterIfStarts, everyone }
+enum ClueMode { case off, imposters, imposterIfStarts }
 ```
-- `off`: Imposters never see category
-- `always`: All imposters see category hint
-- `onlyIfStarts`: The starting player is chosen randomly from all players. The player sees a hint only when that randomly chosen player is an imposter.
+- Category: `off` shows it to nobody; `imposters` to all imposters; `imposterIfStarts` only to an imposter who is the starting player; `everyone` to every card plus the Start screen. Crewmates see the category only in `everyone`.
+- Clue: a word loosely related to the secret word, shown only to imposters. Built-in clues live in each category's `clues` map in `WordData.json` (every word needs one); custom words carry an optional `clue`.
+- The starting player is chosen randomly from all players. `imposterIfStarts` applies only when that player is an imposter.
+- Settings persist under `categoryMode` and `clueMode`. The old `hintMode` and `imposterHintsEnabled` keys migrate into `categoryMode`. Defaults: category `imposterIfStarts`, clue `off`.
 
 ### Card Flip Animation
 `FlippableCardView` uses continuous gesture tracking:
@@ -87,7 +93,7 @@ category.words(for: .medium)  // Returns [String]
 ```
 
 #### Custom Words System
-- `CustomWord` model: word + difficulty + optional `categoryId` + UUID. A missing category means the imposter receives no category hint for that word.
+- `CustomWord` model: word + difficulty + optional `categoryId` + optional `clue` + UUID. A missing category or clue means nobody sees one for that word.
 - `CustomWordService`: UserDefaults persistence with injected defaults and in-memory backing (same pattern as `GameSettings`)
 - Custom category uses special ID `"custom"` in `CategoryPickerView` and `GameViewModel`
 - Words are mixed into the general word pool when "My Words" category is selected

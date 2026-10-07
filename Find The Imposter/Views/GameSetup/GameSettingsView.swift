@@ -26,32 +26,40 @@ struct GameSettingsView: View {
                 VStack(spacing: 24) {
                     // Imposter Count Section
                     SettingsSection(title: "Number of Imposters", icon: "eye.slash.fill") {
-                        ImposterCountPicker(
+                        CountPicker(
                             count: Binding(
                                 get: { viewModel.imposterCount },
                                 set: { viewModel.imposterCount = $0 }
                             ),
-                            maxCount: viewModel.maxImposters
+                            range: 1...viewModel.maxImposters,
+                            accessibilityNoun: "imposter count"
                         )
                     }
 
-                    // Imposter Hints Section
-                    SettingsSection(title: "Imposter Hints", icon: "lightbulb.fill") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Picker("Hint Mode", selection: Binding(
-                                get: { viewModel.settings.hintMode },
-                                set: { viewModel.settings.hintMode = $0 }
-                            )) {
-                                ForEach(GameSettings.HintMode.allCases, id: \.self) { mode in
-                                    Text(mode.displayName).tag(mode)
-                                }
-                            }
-                            .pickerStyle(.segmented)
+                    // Category Visibility Section
+                    SettingsSection(title: "Show Category", icon: "tag.fill") {
+                        ModePicker(
+                            title: "Show Category",
+                            selection: Binding(
+                                get: { viewModel.settings.categoryMode },
+                                set: { viewModel.settings.categoryMode = $0 }
+                            ),
+                            displayName: \.displayName,
+                            description: \.description
+                        )
+                    }
 
-                            Text(viewModel.settings.hintMode.description)
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.6))
-                        }
+                    // Imposter Clue Section
+                    SettingsSection(title: "Imposter Clue", icon: "lightbulb.fill") {
+                        ModePicker(
+                            title: "Imposter Clue",
+                            selection: Binding(
+                                get: { viewModel.settings.clueMode },
+                                set: { viewModel.settings.clueMode = $0 }
+                            ),
+                            displayName: \.displayName,
+                            description: \.description
+                        )
                     }
 
                     // Difficulty Section
@@ -183,25 +191,50 @@ struct SettingsSection<Content: View>: View {
     }
 }
 
-/// Imposter count picker
-struct ImposterCountPicker: View {
+/// Segmented picker with a caption explaining the selected mode
+struct ModePicker<Mode: Hashable & CaseIterable>: View where Mode.AllCases: RandomAccessCollection {
+    let title: String
+    @Binding var selection: Mode
+    let displayName: (Mode) -> String
+    let description: (Mode) -> String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker(title, selection: $selection) {
+                ForEach(Mode.allCases, id: \.self) { mode in
+                    Text(displayName(mode)).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Text(description(selection))
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.6))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Minus / count / plus stepper used for imposters and player count
+struct CountPicker: View {
     @Binding var count: Int
-    let maxCount: Int
+    let range: ClosedRange<Int>
+    let accessibilityNoun: String
 
     var body: some View {
         HStack(spacing: 16) {
             // Decrease Button
             Button {
-                if count > 1 {
+                if count > range.lowerBound {
                     count -= 1
                 }
             } label: {
                 Image(systemName: "minus.circle.fill")
                     .font(.title)
-                    .foregroundStyle(count > 1 ? .purple : .gray)
+                    .foregroundStyle(count > range.lowerBound ? .purple : .gray)
             }
-            .disabled(count <= 1)
-            .accessibilityLabel("Decrease imposter count")
+            .disabled(count <= range.lowerBound)
+            .accessibilityLabel("Decrease \(accessibilityNoun)")
 
             // Count Display
             Text("\(count)")
@@ -211,16 +244,16 @@ struct ImposterCountPicker: View {
 
             // Increase Button
             Button {
-                if count < maxCount {
+                if count < range.upperBound {
                     count += 1
                 }
             } label: {
                 Image(systemName: "plus.circle.fill")
                     .font(.title)
-                    .foregroundStyle(count < maxCount ? .purple : .gray)
+                    .foregroundStyle(count < range.upperBound ? .purple : .gray)
             }
-            .disabled(count >= maxCount)
-            .accessibilityLabel("Increase imposter count")
+            .disabled(count >= range.upperBound)
+            .accessibilityLabel("Increase \(accessibilityNoun)")
         }
         .frame(maxWidth: .infinity)
     }

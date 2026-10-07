@@ -30,9 +30,9 @@ struct OnboardingView: View {
             OnboardingPage(
                 icon: "brain.head.profile",
                 iconColor: .blue,
-                title: "Strategic Hint System",
-                subtitle: "Only If Starts Mode",
-                description: "An imposter gets the category hint only when they are chosen to start the round — creating strategic tension and mind games."
+                title: "Hints for Imposters",
+                subtitle: "Category and Clue",
+                description: "Give imposters the category, a clue word, or both. Pick If Starts and only an imposter chosen to go first gets it, which keeps everyone guessing."
             ),
             OnboardingPage(
                 icon: "face.smiling",

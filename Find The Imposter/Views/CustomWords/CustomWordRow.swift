@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// A row displaying a custom word with its difficulty badge and hint category
+/// A row displaying a custom word with its difficulty badge, category, and clue
 struct CustomWordRow: View {
     @Environment(GameViewModel.self) private var viewModel
     let word: CustomWord
@@ -26,13 +26,25 @@ struct CustomWordRow: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
-                // Hint category, if tagged
-                HStack(spacing: 4) {
-                    Image(systemName: "lightbulb.fill")
-                        .font(.caption2)
-                    Text(categoryName ?? String(localized: "No hint"))
-                        .font(.caption)
+                // Category and clue, if set
+                HStack(spacing: 12) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "tag.fill")
+                            .font(.caption2)
+                        Text(categoryName ?? String(localized: "No category"))
+                            .font(.caption)
+                    }
+
+                    if let clue = word.clue {
+                        HStack(spacing: 4) {
+                            Image(systemName: "lightbulb.fill")
+                                .font(.caption2)
+                            Text(clue)
+                                .font(.caption)
+                        }
+                    }
                 }
+                .lineLimit(1)
                 .foregroundStyle(.white.opacity(0.5))
             }
 

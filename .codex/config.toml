@@ -1,0 +1,5 @@
+
+
+[plugins."build-ios-apps@openai-curated".mcp_servers.xcodebuildmcp]
+
+enabled = true

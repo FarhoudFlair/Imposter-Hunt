@@ -14,6 +14,8 @@ class CustomWordService {
         case added(CustomWord)
         case empty
         case tooLong(maximum: Int)
+        case clueTooLong(maximum: Int)
+        case clueRevealsWord
         case duplicate
     }
 
@@ -77,21 +79,42 @@ class CustomWordService {
 
     // MARK: - Word Management
 
-    /// Add a new custom word, optionally tagged with a built-in category for hints
+    /// Add a new custom word, optionally tagged with a built-in category and a clue word
     @discardableResult
-    func addWord(_ word: String, difficulty: Difficulty, categoryId: String? = nil) -> AddWordResult {
+    func addWord(
+        _ word: String,
+        difficulty: Difficulty,
+        categoryId: String? = nil,
+        clue: String? = nil
+    ) -> AddWordResult {
         let trimmedWord = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedWord.isEmpty else { return .empty }
         guard trimmedWord.count <= Constants.maxCustomWordLength else {
             return .tooLong(maximum: Constants.maxCustomWordLength)
         }
 
+        let trimmedClue = clue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard trimmedClue.count <= Constants.maxCustomWordLength else {
+            return .clueTooLong(maximum: Constants.maxCustomWordLength)
+        }
+
         let normalizedWord = Self.normalized(trimmedWord)
+        let normalizedClue = Self.normalized(trimmedClue)
+        guard normalizedClue.isEmpty
+                || !(normalizedWord.contains(normalizedClue) || normalizedClue.contains(normalizedWord)) else {
+            return .clueRevealsWord
+        }
+
         guard !usableWords.contains(where: { Self.normalized($0.word) == normalizedWord }) else {
             return .duplicate
         }
 
-        let newWord = CustomWord(word: trimmedWord, difficulty: difficulty, categoryId: categoryId)
+        let newWord = CustomWord(
+            word: trimmedWord,
+            difficulty: difficulty,
+            categoryId: categoryId,
+            clue: trimmedClue.isEmpty ? nil : trimmedClue
+        )
         _customWords.append(newWord)
         saveWords()
         return .added(newWord)
@@ -140,11 +163,23 @@ class CustomWordService {
     // MARK: - Persistence
 
     private static func loadWords(from defaults: UserDefaults) -> [CustomWord] {
-        guard let data = defaults.data(forKey: "customWords"),
-              let words = try? JSONDecoder().decode([CustomWord].self, from: data) else {
+        guard let data = defaults.data(forKey: "customWords") else { return [] }
+
+        // Decode entry by entry so one damaged word can't discard the whole list
+        guard let entries = try? JSONDecoder().decode([LossyWord].self, from: data) else {
+            // Unreadable storage: keep a copy before the next save overwrites it
+            defaults.set(data, forKey: "customWordsUnreadableBackup")
             return []
         }
-        return words
+        return entries.compactMap(\.word)
+    }
+
+    private struct LossyWord: Decodable {
+        let word: CustomWord?
+
+        init(from decoder: Decoder) throws {
+            word = try? CustomWord(from: decoder)
+        }
     }
 
     private func saveWords() {

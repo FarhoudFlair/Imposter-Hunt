@@ -21,7 +21,11 @@ struct PassPhoneView: View {
     @State private var textOpacity: Double = 0
     @State private var buttonOffset: CGFloat = 30
     @State private var buttonOpacity: Double = 0
+    @ScaledMetric(relativeTo: .largeTitle) private var nameSize: CGFloat = 36
     @State private var phoneRotation: Double = 0
+    @State private var enteredName = ""
+    @State private var showsNameError = false
+    @FocusState private var isNameFieldFocused: Bool
 
     init(onBackToSettings: @escaping () -> Void = {}) {
         self.onBackToSettings = onBackToSettings
@@ -41,49 +45,62 @@ struct PassPhoneView: View {
             }
             .padding(.bottom, 40)
 
-            // Phone passing animation
-            ZStack {
-                // Glow
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [.purple.opacity(0.3), .clear],
-                            center: .center,
-                            startRadius: 20,
-                            endRadius: 100
+            // Phone passing animation (hidden while typing a name so the keyboard has room)
+            if !isNameFieldFocused {
+                ZStack {
+                    // Glow
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [.purple.opacity(0.3), .clear],
+                                center: .center,
+                                startRadius: 20,
+                                endRadius: 100
+                            )
                         )
-                    )
-                    .frame(width: 200, height: 200)
-                    .blur(radius: 20)
+                        .frame(width: 200, height: 200)
+                        .blur(radius: 20)
 
-                Image(systemName: "iphone.gen3")
-                    .font(.system(size: 80))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [.white, .white.opacity(0.7)],
-                            startPoint: .top,
-                            endPoint: .bottom
+                    Image(systemName: "iphone.gen3")
+                        .font(.system(size: 80))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [.white, .white.opacity(0.7)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
                         )
-                    )
-                    .rotationEffect(.degrees(phoneRotation))
-                    .shadow(color: .purple.opacity(0.5), radius: 10)
+                        .rotationEffect(.degrees(phoneRotation))
+                        .shadow(color: .purple.opacity(0.5), radius: 10)
+                }
+                .scaleEffect(iconScale)
+                .opacity(iconOpacity)
+
+                Spacer()
+                    .frame(height: 40)
             }
-            .scaleEffect(iconScale)
-            .opacity(iconOpacity)
-
-            Spacer()
-                .frame(height: 40)
 
             // Instructions
             VStack(spacing: 12) {
-                Text("Pass the phone to")
-                    .font(.title3)
-                    .foregroundStyle(.white.opacity(0.7))
+                if viewModel.currentPlayerNeedsName {
+                    Text(viewModel.currentRevealIndex == 0 ? "Who's first? Enter your name" : "Pass the phone to the next player")
+                        .font(.title3)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .multilineTextAlignment(.center)
 
-                if let player = viewModel.currentPlayer {
-                    Text(player.name.isEmpty ? "Player \(viewModel.currentRevealIndex + 1)" : player.name)
-                        .font(.system(size: 36, weight: .bold))
-                        .foregroundStyle(.white)
+                    nameField
+                } else {
+                    Text("Pass the phone to")
+                        .font(.title3)
+                        .foregroundStyle(.white.opacity(0.7))
+
+                    if let player = viewModel.currentPlayer {
+                        Text(player.name)
+                            .font(.system(size: min(nameSize, 52), weight: .bold))
+                            .multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.6)
+                            .foregroundStyle(.white)
+                    }
                 }
 
                 Text("Player \(viewModel.currentRevealIndex + 1) of \(viewModel.players.count)")
@@ -100,7 +117,7 @@ struct PassPhoneView: View {
             // Navigation Buttons
             VStack(spacing: 12) {
                 PrimaryButton("I'm Ready", icon: "hand.tap.fill") {
-                    viewModel.playerReady()
+                    ready()
                 }
                 .accessibilityIdentifier("pass-phone-ready")
 
@@ -122,6 +139,63 @@ struct PassPhoneView: View {
         .onChange(of: reduceMotion) { _, _ in
             animateIn()
         }
+    }
+
+    /// Name field shown when names are entered while passing; a name is always required
+    private var nameField: some View {
+        VStack(spacing: 8) {
+            TextField(
+                "Your name",
+                text: Binding(
+                    get: { enteredName },
+                    set: {
+                        enteredName = String($0.prefix(Constants.maxPlayerNameLength))
+                        showsNameError = false
+                    }
+                )
+            )
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.words)
+            .submitLabel(.done)
+            .focused($isNameFieldFocused)
+            .onSubmit(ready)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                    .fill(Color.elevatedBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                            .strokeBorder(
+                                isNameFieldFocused ? Color.purple.opacity(0.5) : Color.white.opacity(0.1),
+                                lineWidth: isNameFieldFocused ? 2 : 1
+                            )
+                    )
+            )
+            .accessibilityIdentifier("pass-phone-name")
+
+            if showsNameError, let message = viewModel.nameEntryValidation(enteredName).message {
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(.horizontal, Constants.largePadding)
+    }
+
+    private func ready() {
+        if viewModel.currentPlayerNeedsName {
+            guard viewModel.confirmCurrentPlayerName(enteredName) else {
+                showsNameError = true
+                viewModel.hapticsService.warning()
+                return
+            }
+            isNameFieldFocused = false
+        }
+        viewModel.playerReady()
     }
 
     private func progressColor(for index: Int) -> Color {

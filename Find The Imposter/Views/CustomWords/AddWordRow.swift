@@ -14,15 +14,16 @@ struct AddWordRow: View {
     @State private var newWord: String = ""
     @State private var selectedDifficulty: Difficulty = .medium
     @State private var selectedCategoryId: String? = nil
+    @State private var clue: String = ""
     @State private var validationMessage: String?
     @FocusState private var isTextFieldFocused: Bool
 
-    let onAdd: (String, Difficulty, String?) -> CustomWordService.AddWordResult
+    let onAdd: (String, Difficulty, String?, String?) -> CustomWordService.AddWordResult
 
     private var selectedCategoryName: String {
         guard let id = selectedCategoryId,
               let category = viewModel.wordDataService.categories.first(where: { $0.id == id }) else {
-            return String(localized: "No hint")
+            return String(localized: "No category")
         }
         return category.name
     }
@@ -70,12 +71,12 @@ struct AddWordRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            // Category hint picker (drives the imposter's hint for this word)
+            // Category picker (drives the category shown for this word)
             Menu {
                 Button {
                     selectedCategoryId = nil
                 } label: {
-                    Label("No hint", systemImage: selectedCategoryId == nil ? "checkmark" : "nosign")
+                    Label("No category", systemImage: selectedCategoryId == nil ? "checkmark" : "nosign")
                 }
                 Divider()
                 ForEach(viewModel.wordDataService.categories) { category in
@@ -87,9 +88,9 @@ struct AddWordRow: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "lightbulb.fill")
+                    Image(systemName: "tag.fill")
                         .foregroundStyle(.yellow)
-                    Text("Hint: \(selectedCategoryName)")
+                    Text("Category: \(selectedCategoryName)")
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Spacer()
@@ -109,6 +110,32 @@ struct AddWordRow: View {
                         )
                 )
             }
+
+            // Optional clue word for imposters
+            HStack(spacing: 8) {
+                Image(systemName: "lightbulb.fill")
+                    .foregroundStyle(.yellow)
+                TextField("Clue for imposters (optional)", text: $clue)
+                    .textFieldStyle(.plain)
+                    .foregroundStyle(.white)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        addWord()
+                    }
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                    .fill(Color.elevatedBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                            .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+                    )
+            )
 
             // Difficulty picker and add button
             HStack(spacing: 12) {
@@ -146,16 +173,23 @@ struct AddWordRow: View {
     }
 
     private func addWord() {
-        switch onAdd(newWord, selectedDifficulty, selectedCategoryId) {
+        switch onAdd(newWord, selectedDifficulty, selectedCategoryId, clue) {
         case .added:
             validationMessage = nil
             viewModel.hapticsService.lightTap()
             newWord = ""
+            clue = ""
         case .empty:
             validationMessage = String(localized: "Enter a word.")
             viewModel.hapticsService.warning()
         case .tooLong:
             validationMessage = String(localized: "Keep words to 50 characters or fewer.")
+            viewModel.hapticsService.warning()
+        case .clueTooLong:
+            validationMessage = String(localized: "Keep clues to 50 characters or fewer.")
+            viewModel.hapticsService.warning()
+        case .clueRevealsWord:
+            validationMessage = String(localized: "The clue can't contain the word.")
             viewModel.hapticsService.warning()
         case .duplicate:
             validationMessage = String(localized: "That word is already in My Words.")
@@ -166,9 +200,9 @@ struct AddWordRow: View {
 
 #Preview {
     VStack {
-        AddWordRow { word, difficulty, categoryId in
-            print("Added: \(word) (\(difficulty)) category: \(categoryId ?? "none")")
-            return .added(CustomWord(word: word, difficulty: difficulty, categoryId: categoryId))
+        AddWordRow { word, difficulty, categoryId, clue in
+            print("Added: \(word) (\(difficulty)) category: \(categoryId ?? "none") clue: \(clue ?? "none")")
+            return .added(CustomWord(word: word, difficulty: difficulty, categoryId: categoryId, clue: clue))
         }
     }
     .padding()

@@ -19,6 +19,7 @@ struct StartGameView: View {
     @State private var textOffset: CGFloat = 20
     @State private var instructionsOpacity: Double = 0
     @State private var buttonOpacity: Double = 0
+    @ScaledMetric(relativeTo: .title) private var nameSize: CGFloat = 32
 
     var body: some View {
         GeometryReader { geometry in
@@ -63,9 +64,19 @@ struct StartGameView: View {
                                 .foregroundStyle(.white.opacity(0.7))
 
                             Text("\(startingPlayerName) starts!")
-                                .font(.system(size: 32, weight: .bold))
+                                .font(.system(size: min(nameSize, 48), weight: .bold))
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
+
+                            if viewModel.isCategoryPublic, let category = viewModel.selectedCategory {
+                                Label("Category: \(category.name)", systemImage: category.icon)
+                                    .font(.headline)
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
+                                    .background(Capsule().fill(Color.white.opacity(0.12)))
+                                    .padding(.top, 4)
+                            }
                         }
                         .offset(y: textOffset)
                         .opacity(textOpacity)

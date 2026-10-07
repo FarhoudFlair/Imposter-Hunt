@@ -33,6 +33,27 @@ class GameViewModel {
         }
     }
 
+    /// Validation for a single name typed on the pass-phone screen
+    enum NameEntryValidation: Equatable {
+        case valid
+        case blank
+        case tooLong
+        case duplicate
+
+        var message: String? {
+            switch self {
+            case .valid:
+                return nil
+            case .blank:
+                return "Enter your name"
+            case .tooLong:
+                return "Keep names to \(Constants.maxPlayerNameLength) characters or fewer"
+            case .duplicate:
+                return "Another player already has that name"
+            }
+        }
+    }
+
     enum GameStartValidation: Equatable {
         case ready
         case noDifficulty
@@ -61,6 +82,7 @@ class GameViewModel {
     var currentRevealIndex: Int = 0
     var selectedWord: String = ""
     var selectedCategory: Category?
+    var selectedClue: String?
     var startingPlayerIndex: Int = 0
 
     // MARK: - UI State
@@ -124,8 +146,10 @@ class GameViewModel {
     var playerSetupValidation: PlayerSetupValidation {
         guard players.count >= Constants.minPlayers else { return .notEnoughPlayers }
 
-        let names = players.map(\.trimmedName)
-        guard names.allSatisfy({ !$0.isEmpty }) else { return .blankName }
+        // When names are entered while passing, blank names are filled in later
+        let enteredNames = players.map(\.trimmedName)
+        guard settings.enterNamesWhilePassing || enteredNames.allSatisfy({ !$0.isEmpty }) else { return .blankName }
+        let names = enteredNames.filter { !$0.isEmpty }
         guard names.allSatisfy({ $0.count <= Constants.maxPlayerNameLength }) else { return .nameTooLong }
 
         for (index, name) in names.enumerated() {
@@ -144,29 +168,85 @@ class GameViewModel {
         playerSetupValidation == .valid
     }
 
+    /// At most a third of the table, so the crew always outnumbers the imposters
     var maxImposters: Int {
-        max(1, players.count - 2)
+        max(1, players.count / 3)
     }
 
-    /// Determines if the current imposter should get a category hint
-    /// Based on hint mode: off (never), always (all imposters), onlyIfStarts (starting imposter only)
-    func imposterGetsHint(for player: Player) -> Bool {
-        guard player.isImposter else { return false }
+    /// The current player still has to type a name before seeing their card
+    var currentPlayerNeedsName: Bool {
+        currentPlayer?.trimmedName.isEmpty ?? false
+    }
 
-        switch settings.hintMode {
+    func nameEntryValidation(_ name: String) -> NameEntryValidation {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .blank }
+        guard trimmed.count <= Constants.maxPlayerNameLength else { return .tooLong }
+        let isTaken = players.indices.contains { index in
+            index != currentRevealIndex
+                && players[index].trimmedName.localizedCaseInsensitiveCompare(trimmed) == .orderedSame
+        }
+        return isTaken ? .duplicate : .valid
+    }
+
+    /// Saves the name typed on the pass-phone screen; returns false when it is not usable
+    @discardableResult
+    func confirmCurrentPlayerName(_ name: String) -> Bool {
+        guard currentPlayer != nil, nameEntryValidation(name) == .valid else { return false }
+        players[currentRevealIndex].name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return true
+    }
+
+    /// Whether the category setting lets this player see the category, ignoring the current word
+    func playerGetsCategory(_ player: Player) -> Bool {
+        switch settings.categoryMode {
         case .off:
             return false
-        case .always:
+        case .everyone:
             return true
-        case .onlyIfStarts:
-            guard let startPlayer = startingPlayer else { return false }
-            return player.id == startPlayer.id
+        case .imposters:
+            return player.isImposter
+        case .imposterIfStarts:
+            return player.isImposter && isStartingPlayer(player)
         }
     }
 
-    /// A hint is displayable only when the current word has a real built-in category.
-    func shouldShowCategoryHint(for player: Player) -> Bool {
-        selectedCategory != nil && imposterGetsHint(for: player)
+    /// Whether the clue setting gives this imposter a clue, ignoring the current word
+    func imposterGetsClue(_ player: Player) -> Bool {
+        guard player.isImposter else { return false }
+
+        switch settings.clueMode {
+        case .off:
+            return false
+        case .imposters:
+            return true
+        case .imposterIfStarts:
+            return isStartingPlayer(player)
+        }
+    }
+
+    /// A category is displayable only when the current word has a real built-in category.
+    func shouldShowCategory(to player: Player) -> Bool {
+        selectedCategory != nil && playerGetsCategory(player)
+    }
+
+    /// A clue is displayable only when the current word has one.
+    func shouldShowClue(to player: Player) -> Bool {
+        selectedClue != nil && imposterGetsClue(player)
+    }
+
+    /// Whether any imposter was shown the clue this round
+    var wasClueShown: Bool {
+        imposters.contains { shouldShowClue(to: $0) }
+    }
+
+    /// The category is announced to the whole table when the round starts
+    var isCategoryPublic: Bool {
+        settings.categoryMode == .everyone && selectedCategory != nil
+    }
+
+    private func isStartingPlayer(_ player: Player) -> Bool {
+        startingPlayer?.id == player.id
     }
 
     var gameStartValidation: GameStartValidation {
@@ -226,6 +306,17 @@ class GameViewModel {
         hapticsService.mediumTap()
     }
 
+    /// Sets the table size when names are entered while passing
+    func setPlayerCount(_ count: Int) {
+        let target = min(max(count, Constants.minPlayers), Constants.maxPlayers)
+        if target > players.count {
+            players.append(contentsOf: (players.count..<target).map { _ in Player(name: "") })
+        } else if target < players.count {
+            players.removeLast(players.count - target)
+        }
+        imposterCount = min(imposterCount, maxImposters)
+    }
+
     func updatePlayerName(at index: Int, name: String) {
         guard index < players.count else { return }
         players[index].name = name
@@ -246,6 +337,7 @@ class GameViewModel {
         for index in players.indices {
             players[index].name = players[index].trimmedName
         }
+        imposterCount = min(imposterCount, maxImposters)
         gamePhase = .gameSettings
         audioService.play(.buttonTap)
         hapticsService.lightTap()
@@ -289,7 +381,7 @@ class GameViewModel {
 
         // Shuffle and select imposters
         let shuffledIndices = players.indices.shuffled()
-        let actualImposterCount = min(imposterCount, players.count - 1)
+        let actualImposterCount = min(imposterCount, maxImposters)
         for i in 0..<actualImposterCount {
             players[shuffledIndices[i]].isImposter = true
         }
@@ -299,37 +391,39 @@ class GameViewModel {
         let hasCustomSelected = settings.selectedCategoryIds.contains(customCategoryId)
         let regularCategoryIds = settings.selectedCategoryIds.filter { $0 != customCategoryId }
 
-        var wordPool: [(word: String, category: Category?)] = []
+        var wordPool: [(word: String, category: Category?, clue: String?)] = []
 
         if !regularCategoryIds.isEmpty {
             let filteredCategories = wordDataService.categories.filter { regularCategoryIds.contains($0.id) }
             for category in filteredCategories {
                 for difficulty in settings.selectedDifficulties {
                     for word in category.words(for: difficulty) {
-                        wordPool.append((word: word, category: category))
+                        wordPool.append((word: word, category: category, clue: category.clue(for: word)))
                     }
                 }
             }
         }
 
         if hasCustomSelected {
-            // Tag-driven hint: a custom word reveals its own category, never "My Words",
+            // Tag-driven category: a custom word reveals its own category, never "My Words",
             // which would tell the imposter the answer is in the user's short custom list.
-            // Untagged words carry a nil category, so the imposter simply gets no hint.
+            // Untagged words carry a nil category, so nobody sees a category for them.
             for custom in customWordService.words(for: settings.selectedDifficulties) {
                 let taggedCategory = custom.categoryId.flatMap { id in
                     wordDataService.categories.first { $0.id == id }
                 }
-                wordPool.append((word: custom.word, category: taggedCategory))
+                wordPool.append((word: custom.word, category: taggedCategory, clue: custom.clue))
             }
         }
 
         if let selected = wordPool.randomElement() {
             selectedWord = selected.word
             selectedCategory = selected.category
+            selectedClue = selected.clue
         } else {
             selectedWord = ""
             selectedCategory = nil
+            selectedClue = nil
         }
     }
 
@@ -354,6 +448,7 @@ class GameViewModel {
         currentRevealIndex = 0
         selectedWord = ""
         selectedCategory = nil
+        selectedClue = nil
         startingPlayerIndex = 0
         isCardFlipped = false
         showPassPhoneScreen = true
@@ -413,6 +508,13 @@ class GameViewModel {
     }
 
     func playAgain() {
+        // Settings no longer yield a word (e.g. My Words emptied): show settings with the reason
+        guard canStartGame else {
+            hapticsService.warning()
+            changeSettings()
+            return
+        }
+
         // Keep same players, reassign roles
         showImposterReveal = false
         showWordReveal = false
@@ -457,6 +559,7 @@ class GameViewModel {
         currentRevealIndex = 0
         selectedWord = ""
         selectedCategory = nil
+        selectedClue = nil
         startingPlayerIndex = 0
         showPassPhoneScreen = true
         isCardFlipped = false

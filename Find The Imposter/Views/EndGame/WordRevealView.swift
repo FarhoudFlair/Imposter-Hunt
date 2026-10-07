@@ -16,6 +16,7 @@ struct WordRevealView: View {
     @State private var hasAppeared = false
     @State private var wordScale: CGFloat = 0.5
     @State private var confettiTrigger = false
+    @ScaledMetric(relativeTo: .largeTitle) private var wordSize: CGFloat = 42
 
     var body: some View {
         VStack(spacing: 32) {
@@ -55,7 +56,7 @@ struct WordRevealView: View {
                     .foregroundStyle(.white.opacity(0.7))
 
                 Text(viewModel.selectedWord)
-                    .font(.system(size: 42, weight: .black))
+                    .font(.system(size: min(wordSize, 60), weight: .black))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -72,6 +73,12 @@ struct WordRevealView: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.5))
                     .padding(.top, 4)
+                }
+
+                if viewModel.wasClueShown, let clue = viewModel.selectedClue {
+                    Label("Imposter clue: \(clue)", systemImage: "lightbulb.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.5))
                 }
             }
             .opacity(hasAppeared ? 1.0 : 0)

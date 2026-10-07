@@ -126,14 +126,25 @@ struct RoleRevealView: View {
         guard let player = viewModel.currentPlayer else { return "Role unavailable" }
 
         if player.isImposter {
-            if viewModel.shouldShowCategoryHint(for: player),
-               let categoryName = viewModel.selectedCategory?.name {
-                return "You are the Imposter. Category hint: \(categoryName)."
-            }
-            return "You are the Imposter. No category hint."
+            let hints = [
+                categoryName(for: player).map { "Category: \($0)." },
+                clue(for: player).map { "Clue: \($0)." }
+            ].compactMap { $0 }
+            return (["You are the Imposter."] + (hints.isEmpty ? ["No hint."] : hints)).joined(separator: " ")
         }
 
+        if let categoryName = categoryName(for: player) {
+            return "You are not the Imposter. The secret word is \(viewModel.selectedWord). Category: \(categoryName)."
+        }
         return "You are not the Imposter. The secret word is \(viewModel.selectedWord)."
+    }
+
+    private func categoryName(for player: Player) -> String? {
+        viewModel.shouldShowCategory(to: player) ? viewModel.selectedCategory?.name : nil
+    }
+
+    private func clue(for player: Player) -> String? {
+        viewModel.shouldShowClue(to: player) ? viewModel.selectedClue : nil
     }
 
     @ViewBuilder
@@ -142,16 +153,16 @@ struct RoleRevealView: View {
             RoleCardView(
                 isImposter: player.isImposter,
                 word: viewModel.selectedWord,
-                categoryName: viewModel.selectedCategory?.name ?? "",
-                showHint: viewModel.shouldShowCategoryHint(for: player)
+                categoryName: categoryName(for: player),
+                clue: clue(for: player)
             )
         } else {
             // Fallback (shouldn't happen)
             RoleCardView(
                 isImposter: false,
                 word: "Error",
-                categoryName: "",
-                showHint: false
+                categoryName: nil,
+                clue: nil
             )
         }
     }

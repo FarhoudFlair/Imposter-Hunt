@@ -21,8 +21,13 @@ struct CustomWordsView: View {
                 List {
                     // Add word section
                     Section {
-                        AddWordRow { word, difficulty, categoryId in
-                            viewModel.customWordService.addWord(word, difficulty: difficulty, categoryId: categoryId)
+                        AddWordRow { word, difficulty, categoryId, clue in
+                            viewModel.customWordService.addWord(
+                                word,
+                                difficulty: difficulty,
+                                categoryId: categoryId,
+                                clue: clue
+                            )
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(

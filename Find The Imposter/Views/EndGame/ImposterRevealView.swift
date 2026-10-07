@@ -17,6 +17,7 @@ struct ImposterRevealView: View {
     @State private var hasAppeared = false
     @State private var shakeOffset: CGFloat = 0
     @State private var glowOpacity: Double = 0
+    @ScaledMetric(relativeTo: .title) private var nameSize: CGFloat = 32
 
     var body: some View {
         VStack(spacing: 32) {
@@ -61,7 +62,10 @@ struct ImposterRevealView: View {
                 VStack(spacing: 8) {
                     ForEach(viewModel.imposters) { imposter in
                         Text(imposter.name.isEmpty ? "Unknown" : imposter.name)
-                            .font(.system(size: 32, weight: .bold))
+                            .font(.system(size: min(nameSize, 48), weight: .bold))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.6)
                             .foregroundStyle(
                                 LinearGradient(
                                     colors: [.red, .orange],

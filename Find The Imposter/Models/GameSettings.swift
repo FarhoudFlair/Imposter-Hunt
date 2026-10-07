@@ -12,26 +12,53 @@ import SwiftUI
 class GameSettings {
     private let defaults: UserDefaults
 
-    // MARK: - Hint Mode Enum
+    // MARK: - Hint Mode Enums
 
-    enum HintMode: String, CaseIterable {
-        case off = "off"
-        case always = "always"
-        case onlyIfStarts = "onlyIfStarts"
+    /// Who sees the category of the secret word
+    enum CategoryMode: String, CaseIterable {
+        case off
+        case imposters
+        case imposterIfStarts
+        case everyone
 
         var displayName: String {
             switch self {
             case .off: return "Off"
-            case .always: return "Always"
-            case .onlyIfStarts: return "If Starts"
+            case .imposters: return "Imposters"
+            case .imposterIfStarts: return "If Starts"
+            case .everyone: return "Everyone"
             }
         }
 
         var description: String {
             switch self {
-            case .off: return "Imposters never see the category"
-            case .always: return "All imposters see the category hint"
-            case .onlyIfStarts: return "Imposter only gets hint if chosen to start first"
+            case .off: return "Nobody sees the category."
+            case .imposters: return "Imposters see the category of the secret word."
+            case .imposterIfStarts: return "An imposter sees the category only if they are picked to go first."
+            case .everyone: return "Everyone sees the category, and it is shown when the round starts."
+            }
+        }
+    }
+
+    /// Which imposters get a clue word loosely related to the secret word
+    enum ClueMode: String, CaseIterable {
+        case off
+        case imposters
+        case imposterIfStarts
+
+        var displayName: String {
+            switch self {
+            case .off: return "Off"
+            case .imposters: return "Imposters"
+            case .imposterIfStarts: return "If Starts"
+            }
+        }
+
+        var description: String {
+            switch self {
+            case .off: return "Imposters get no clue word."
+            case .imposters: return "Imposters get a clue: a word loosely related to the secret word."
+            case .imposterIfStarts: return "An imposter gets a clue word only if they are picked to go first."
             }
         }
     }
@@ -40,10 +67,12 @@ class GameSettings {
 
     private var _selectedDifficulties: Set<Difficulty>
     private var _selectedCategoryIds: Set<String>
-    private var _hintMode: HintMode
+    private var _categoryMode: CategoryMode
+    private var _clueMode: ClueMode
     private var _soundEnabled: Bool
     private var _hapticsEnabled: Bool
     private var _hasSeenOnboarding: Bool
+    private var _enterNamesWhilePassing: Bool
 
     // MARK: - Initialization
 
@@ -52,19 +81,38 @@ class GameSettings {
         // Load from UserDefaults into in-memory storage
         _selectedDifficulties = Self.loadDifficulties(from: defaults)
         _selectedCategoryIds = Self.loadCategoryIds(from: defaults)
-        _hintMode = Self.loadHintMode(from: defaults)
+        _categoryMode = Self.loadCategoryMode(from: defaults)
+        _clueMode = defaults.string(forKey: "clueMode").flatMap(ClueMode.init(rawValue:)) ?? .off
         _soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
         _hapticsEnabled = defaults.object(forKey: "hapticsEnabled") as? Bool ?? true
         _hasSeenOnboarding = defaults.bool(forKey: "hasSeenOnboarding")
+        _enterNamesWhilePassing = defaults.bool(forKey: "enterNamesWhilePassing")
     }
 
     // MARK: - Game Settings Properties
 
-    var hintMode: HintMode {
-        get { _hintMode }
+    var categoryMode: CategoryMode {
+        get { _categoryMode }
         set {
-            _hintMode = newValue
-            defaults.set(newValue.rawValue, forKey: "hintMode")
+            _categoryMode = newValue
+            defaults.set(newValue.rawValue, forKey: "categoryMode")
+        }
+    }
+
+    var clueMode: ClueMode {
+        get { _clueMode }
+        set {
+            _clueMode = newValue
+            defaults.set(newValue.rawValue, forKey: "clueMode")
+        }
+    }
+
+    /// Each player types their name on the pass-phone screen instead of during setup
+    var enterNamesWhilePassing: Bool {
+        get { _enterNamesWhilePassing }
+        set {
+            _enterNamesWhilePassing = newValue
+            defaults.set(newValue, forKey: "enterNamesWhilePassing")
         }
     }
 
@@ -128,18 +176,23 @@ class GameSettings {
         return ids
     }
 
-    private static func loadHintMode(from defaults: UserDefaults) -> HintMode {
-        // Migration: check for old imposterHintsEnabled setting
-        if let rawValue = defaults.string(forKey: "hintMode"),
-           let mode = HintMode(rawValue: rawValue) {
+    private static func loadCategoryMode(from defaults: UserDefaults) -> CategoryMode {
+        if let rawValue = defaults.string(forKey: "categoryMode"),
+           let mode = CategoryMode(rawValue: rawValue) {
             return mode
         }
-        // Migrate from old boolean setting
-        if defaults.object(forKey: "imposterHintsEnabled") != nil {
-            let oldValue = defaults.bool(forKey: "imposterHintsEnabled")
-            return oldValue ? .always : .onlyIfStarts
+        // Migrate from the earlier hintMode setting, which only covered imposters
+        switch defaults.string(forKey: "hintMode") {
+        case "off": return .off
+        case "always": return .imposters
+        case "onlyIfStarts": return .imposterIfStarts
+        default: break
         }
-        return .onlyIfStarts // Default
+        // Migrate from the original boolean setting
+        if defaults.object(forKey: "imposterHintsEnabled") != nil {
+            return defaults.bool(forKey: "imposterHintsEnabled") ? .imposters : .imposterIfStarts
+        }
+        return .imposterIfStarts // Default
     }
 
     // MARK: - Save Methods

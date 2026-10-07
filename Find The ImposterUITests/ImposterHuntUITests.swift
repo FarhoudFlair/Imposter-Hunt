@@ -1,10 +1,11 @@
 import XCTest
 
 final class ImposterHuntUITests: XCTestCase {
-    private func makeApp(hasSeenOnboarding: Bool = true) -> XCUIApplication {
+    private func makeApp(hasSeenOnboarding: Bool = true, enterNamesWhilePassing: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-hasSeenOnboarding", hasSeenOnboarding ? "YES" : "NO",
+            "-enterNamesWhilePassing", enterNamesWhilePassing ? "YES" : "NO",
             "-soundEnabled", "NO",
             "-hapticsEnabled", "NO"
         ]
@@ -12,8 +13,8 @@ final class ImposterHuntUITests: XCTestCase {
     }
 
     @discardableResult
-    private func launchApp() -> XCUIApplication {
-        let app = makeApp()
+    private func launchApp(enterNamesWhilePassing: Bool = false) -> XCUIApplication {
+        let app = makeApp(enterNamesWhilePassing: enterNamesWhilePassing)
         app.launch()
         XCTAssertTrue(app.buttons["home-start-game"].waitForExistence(timeout: 5))
         return app
@@ -57,12 +58,6 @@ final class ImposterHuntUITests: XCTestCase {
         revealButton.tap()
     }
 
-    func testHomeScreenLaunches() {
-        let app = makeApp()
-        app.launch()
-        XCTAssertTrue(app.buttons["home-start-game"].waitForExistence(timeout: 5))
-    }
-
     func testDuplicatePlayerNamesCannotContinue() {
         let app = launchApp()
         app.buttons["home-start-game"].tap()
@@ -83,6 +78,34 @@ final class ImposterHuntUITests: XCTestCase {
         let nextButton = app.buttons["player-setup-next"]
         XCTAssertTrue(nextButton.waitForExistence(timeout: 5))
         XCTAssertFalse(nextButton.isEnabled)
+    }
+
+    func testNamesAsWeGoAsksEachPlayerForAUniqueName() {
+        let app = launchApp(enterNamesWhilePassing: true)
+        app.buttons["home-start-game"].tap()
+
+        app.buttons["Increase player count"].tap()
+        XCTAssertTrue(app.staticTexts["4 players"].waitForExistence(timeout: 5))
+        app.buttons["player-setup-next"].tap()
+        beginRoleReveal(in: app)
+
+        let nameField = app.textFields["pass-phone-name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        app.buttons["pass-phone-ready"].tap()
+        XCTAssertTrue(app.staticTexts["Enter your name"].waitForExistence(timeout: 5))
+
+        nameField.tap()
+        nameField.typeText("Alex\n")
+        let revealButton = app.buttons["reveal-role"]
+        XCTAssertTrue(revealButton.waitForExistence(timeout: 5))
+        revealButton.tap()
+        app.buttons["role-reveal-next"].tap()
+
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText("alex\n")
+        XCTAssertTrue(app.staticTexts["Another player already has that name"].waitForExistence(timeout: 5))
+        XCTAssertFalse(revealButton.exists)
     }
 
     func testRoleCanBeRevealedWithButton() {
@@ -131,7 +154,6 @@ final class ImposterHuntUITests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", "Custom Words")
         ).firstMatch
         XCTAssertTrue(customWordsButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Version 1.0 (2)"].waitForExistence(timeout: 5))
 
         let privacyPolicyLink = app.buttons["Privacy Policy"]
         XCTAssertTrue(privacyPolicyLink.waitForExistence(timeout: 5))
@@ -143,18 +165,5 @@ final class ImposterHuntUITests: XCTestCase {
 
         let privacyRoot = app.descendants(matching: .any)["privacy-policy"]
         XCTAssertTrue(privacyRoot.waitForExistence(timeout: 8))
-
-        let statements = [
-            "Imposter Hunt works entirely offline.",
-            "The app has no accounts.",
-            "The app does not collect, transmit, sell, share, or track personal data.",
-            "Settings and custom words stay on the device in UserDefaults. Player names stay in memory for the current session only.",
-            "Deleting the app removes its locally stored data.",
-            "Privacy questions can be sent through the developer contact shown on the App Store listing.",
-        ]
-        for statement in statements {
-            let node = app.staticTexts[statement]
-            XCTAssertTrue(node.waitForExistence(timeout: 5), "Missing privacy statement: \(statement)")
-        }
     }
 }

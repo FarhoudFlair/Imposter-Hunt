@@ -79,7 +79,31 @@ final class GameViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.canStartGame)
     }
 
-    func testOnlyIfStartsHintWorksWhenImposterStarts() {
+    func testCategoryModesDecideWhoSeesTheCategory() {
+        let viewModel = makeViewModel()
+        viewModel.players = [
+            Player(name: "Alex", isImposter: true),
+            Player(name: "Blair"),
+            Player(name: "Casey", isImposter: true)
+        ]
+        var generator = FixedRandomNumberGenerator(value: UInt64.max)
+        viewModel.selectStartingPlayer(using: &generator)
+        XCTAssertEqual(viewModel.startingPlayerIndex, 2)
+
+        viewModel.settings.categoryMode = .imposterIfStarts
+        XCTAssertEqual(viewModel.players.map(viewModel.playerGetsCategory), [false, false, true])
+
+        viewModel.settings.categoryMode = .off
+        XCTAssertEqual(viewModel.players.map(viewModel.playerGetsCategory), [false, false, false])
+
+        viewModel.settings.categoryMode = .imposters
+        XCTAssertEqual(viewModel.players.map(viewModel.playerGetsCategory), [true, false, true])
+
+        viewModel.settings.categoryMode = .everyone
+        XCTAssertEqual(viewModel.players.map(viewModel.playerGetsCategory), [true, true, true])
+    }
+
+    func testClueModesOnlyEverReachImposters() {
         let viewModel = makeViewModel()
         viewModel.players = [
             Player(name: "Alex", isImposter: true),
@@ -89,20 +113,37 @@ final class GameViewModelTests: XCTestCase {
         var generator = FixedRandomNumberGenerator(value: UInt64.max)
         viewModel.selectStartingPlayer(using: &generator)
 
-        viewModel.settings.hintMode = .onlyIfStarts
-        XCTAssertEqual(viewModel.startingPlayerIndex, 2)
-        XCTAssertTrue(viewModel.imposterGetsHint(for: viewModel.players[2]))
-        XCTAssertFalse(viewModel.imposterGetsHint(for: viewModel.players[0]))
-        XCTAssertFalse(viewModel.imposterGetsHint(for: viewModel.players[1]))
+        viewModel.settings.clueMode = .off
+        XCTAssertEqual(viewModel.players.map(viewModel.imposterGetsClue), [false, false, false])
 
-        viewModel.settings.hintMode = .off
-        XCTAssertFalse(viewModel.imposterGetsHint(for: viewModel.players[2]))
-        XCTAssertFalse(viewModel.imposterGetsHint(for: viewModel.players[0]))
+        viewModel.settings.clueMode = .imposters
+        XCTAssertEqual(viewModel.players.map(viewModel.imposterGetsClue), [true, false, true])
 
-        viewModel.settings.hintMode = .always
-        XCTAssertTrue(viewModel.imposterGetsHint(for: viewModel.players[2]))
-        XCTAssertTrue(viewModel.imposterGetsHint(for: viewModel.players[0]))
-        XCTAssertFalse(viewModel.imposterGetsHint(for: viewModel.players[1]))
+        viewModel.settings.clueMode = .imposterIfStarts
+        XCTAssertEqual(viewModel.players.map(viewModel.imposterGetsClue), [false, false, true])
+    }
+
+    func testEveryoneModeMakesBuiltInCategoryPublicAndCluesComeFromWordData() throws {
+        let viewModel = makeViewModel()
+        let category = try XCTUnwrap(viewModel.wordDataService.categories.first)
+        viewModel.players = [Player(name: "Alex"), Player(name: "Blair"), Player(name: "Casey")]
+        viewModel.settings.selectedDifficulties = [.kids]
+        viewModel.settings.selectedCategoryIds = [category.id]
+        viewModel.settings.categoryMode = .everyone
+        viewModel.settings.clueMode = .imposters
+
+        viewModel.assignRoles()
+
+        XCTAssertEqual(viewModel.selectedCategory, category)
+        XCTAssertTrue(viewModel.isCategoryPublic)
+        XCTAssertEqual(viewModel.selectedClue, category.clue(for: viewModel.selectedWord))
+        XCTAssertNotNil(viewModel.selectedClue)
+        XCTAssertTrue(viewModel.players.allSatisfy(viewModel.shouldShowCategory))
+        XCTAssertEqual(viewModel.players.filter(viewModel.shouldShowClue), viewModel.imposters)
+
+        viewModel.settings.categoryMode = .imposters
+        XCTAssertFalse(viewModel.isCategoryPublic)
+        XCTAssertEqual(viewModel.players.filter(viewModel.shouldShowCategory), viewModel.imposters)
     }
 
     func testStartingPlayerCandidatesIncludeEveryPlayer() {
@@ -140,10 +181,11 @@ final class GameViewModelTests: XCTestCase {
         viewModel.imposterCount = 2
         viewModel.settings.selectedDifficulties = [.medium]
         viewModel.settings.selectedCategoryIds = [category.id]
-        viewModel.settings.hintMode = .always
+        viewModel.settings.categoryMode = .imposters
         viewModel.currentRevealIndex = 1
         viewModel.selectedWord = "Secret"
         viewModel.selectedCategory = category
+        viewModel.selectedClue = "Clue"
         viewModel.startingPlayerIndex = 2
         viewModel.isCardFlipped = true
         viewModel.showPassPhoneScreen = false
@@ -159,10 +201,11 @@ final class GameViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.imposterCount, 2)
         XCTAssertEqual(viewModel.settings.selectedDifficulties, [.medium])
         XCTAssertEqual(viewModel.settings.selectedCategoryIds, [category.id])
-        XCTAssertEqual(viewModel.settings.hintMode, .always)
+        XCTAssertEqual(viewModel.settings.categoryMode, .imposters)
         XCTAssertEqual(viewModel.currentRevealIndex, 0)
         XCTAssertEqual(viewModel.selectedWord, "")
         XCTAssertNil(viewModel.selectedCategory)
+        XCTAssertNil(viewModel.selectedClue)
         XCTAssertEqual(viewModel.startingPlayerIndex, 0)
         XCTAssertFalse(viewModel.isCardFlipped)
         XCTAssertTrue(viewModel.showPassPhoneScreen)
@@ -172,7 +215,7 @@ final class GameViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.gamePhase, .gameSettings)
     }
 
-    func testTaggedCustomWordUsesItsBuiltInCategoryForHints() {
+    func testTaggedCustomWordUsesItsBuiltInCategoryAndClue() {
         let defaults = makeDefaults()
         let viewModel = makeViewModel(defaults: defaults)
         guard let category = viewModel.wordDataService.categories.first else {
@@ -181,27 +224,30 @@ final class GameViewModelTests: XCTestCase {
         guard case .added = viewModel.customWordService.addWord(
             "Task Three Tagged Word",
             difficulty: .kids,
-            categoryId: category.id
+            categoryId: category.id,
+            clue: "  Custom Clue  "
         ) else {
             return XCTFail("Expected the custom word to be added")
         }
         viewModel.players = [Player(name: "Alex"), Player(name: "Blair"), Player(name: "Casey")]
         viewModel.settings.selectedDifficulties = [.kids]
         viewModel.settings.selectedCategoryIds = [CustomWordService.customCategoryId]
-        viewModel.settings.hintMode = .always
+        viewModel.settings.categoryMode = .imposters
+        viewModel.settings.clueMode = .imposters
 
         viewModel.assignRoles()
 
         XCTAssertEqual(viewModel.selectedWord, "Task Three Tagged Word")
         XCTAssertEqual(viewModel.selectedCategory, category)
+        XCTAssertEqual(viewModel.selectedClue, "Custom Clue")
         guard let imposter = viewModel.players.first(where: \.isImposter) else {
             return XCTFail("Expected an assigned imposter")
         }
-        XCTAssertTrue(viewModel.imposterGetsHint(for: imposter))
-        XCTAssertTrue(viewModel.shouldShowCategoryHint(for: imposter))
+        XCTAssertTrue(viewModel.shouldShowCategory(to: imposter))
+        XCTAssertTrue(viewModel.shouldShowClue(to: imposter))
     }
 
-    func testUntaggedCustomWordHasNoSyntheticCategoryHint() {
+    func testUntaggedCustomWordHasNoSyntheticCategoryOrClue() {
         let defaults = makeDefaults()
         let viewModel = makeViewModel(defaults: defaults)
         guard case .added = viewModel.customWordService.addWord("Task Three Untagged Word", difficulty: .kids) else {
@@ -210,20 +256,25 @@ final class GameViewModelTests: XCTestCase {
         viewModel.players = [Player(name: "Alex"), Player(name: "Blair"), Player(name: "Casey")]
         viewModel.settings.selectedDifficulties = [.kids]
         viewModel.settings.selectedCategoryIds = [CustomWordService.customCategoryId]
-        viewModel.settings.hintMode = .always
+        viewModel.settings.categoryMode = .everyone
+        viewModel.settings.clueMode = .imposters
 
         viewModel.assignRoles()
 
         XCTAssertEqual(viewModel.selectedWord, "Task Three Untagged Word")
         XCTAssertNil(viewModel.selectedCategory)
+        XCTAssertNil(viewModel.selectedClue)
+        XCTAssertFalse(viewModel.isCategoryPublic)
         guard let imposter = viewModel.players.first(where: \.isImposter) else {
             return XCTFail("Expected an assigned imposter")
         }
-        XCTAssertTrue(viewModel.imposterGetsHint(for: imposter))
-        XCTAssertFalse(viewModel.shouldShowCategoryHint(for: imposter))
+        XCTAssertTrue(viewModel.playerGetsCategory(imposter))
+        XCTAssertFalse(viewModel.shouldShowCategory(to: imposter))
+        XCTAssertTrue(viewModel.imposterGetsClue(imposter))
+        XCTAssertFalse(viewModel.shouldShowClue(to: imposter))
     }
 
-    func testUnknownCustomCategoryIdentifierHasNoHint() {
+    func testUnknownCustomCategoryIdentifierShowsNoCategory() {
         let defaults = makeDefaults()
         let viewModel = makeViewModel(defaults: defaults)
         guard case .added = viewModel.customWordService.addWord(
@@ -236,7 +287,7 @@ final class GameViewModelTests: XCTestCase {
         viewModel.players = [Player(name: "Alex"), Player(name: "Blair"), Player(name: "Casey")]
         viewModel.settings.selectedDifficulties = [.kids]
         viewModel.settings.selectedCategoryIds = [CustomWordService.customCategoryId]
-        viewModel.settings.hintMode = .always
+        viewModel.settings.categoryMode = .imposters
 
         viewModel.assignRoles()
 
@@ -244,7 +295,135 @@ final class GameViewModelTests: XCTestCase {
         guard let imposter = viewModel.players.first(where: \.isImposter) else {
             return XCTFail("Expected an assigned imposter")
         }
-        XCTAssertFalse(viewModel.shouldShowCategoryHint(for: imposter))
+        XCTAssertFalse(viewModel.shouldShowCategory(to: imposter))
+    }
+
+    func testClueCountsAsShownOnlyWhenAnImposterSawIt() {
+        let viewModel = makeViewModel()
+        viewModel.players = [
+            Player(name: "Alex", isImposter: true),
+            Player(name: "Blair"),
+            Player(name: "Casey")
+        ]
+        viewModel.selectedClue = "River"
+        viewModel.startingPlayerIndex = 1
+
+        viewModel.settings.clueMode = .imposterIfStarts
+        XCTAssertFalse(viewModel.wasClueShown)
+
+        viewModel.startingPlayerIndex = 0
+        XCTAssertTrue(viewModel.wasClueShown)
+
+        viewModel.settings.clueMode = .off
+        XCTAssertFalse(viewModel.wasClueShown)
+    }
+
+    func testPlayAgainWithNoAvailableWordsReturnsToSettings() {
+        let viewModel = makeViewModel()
+        viewModel.players = [Player(name: "Alex"), Player(name: "Blair"), Player(name: "Casey")]
+        viewModel.settings.selectedDifficulties = [.kids]
+        viewModel.settings.selectedCategoryIds = [CustomWordService.customCategoryId]
+        viewModel.gamePhase = .endGame
+        viewModel.showWordReveal = true
+
+        viewModel.playAgain()
+
+        XCTAssertEqual(viewModel.gameStartValidation, .noAvailableWords)
+        XCTAssertEqual(viewModel.gamePhase, .gameSettings)
+        XCTAssertTrue(viewModel.cameFromEndGame)
+    }
+
+    func testImpostersAreCappedAtAThirdOfThePlayers() {
+        let viewModel = makeViewModel()
+        let expected = [3: 1, 5: 1, 6: 2, 8: 2, 9: 3, 12: 4]
+
+        for (count, maxImposters) in expected {
+            viewModel.players = (0..<count).map { Player(name: "P\($0)") }
+            XCTAssertEqual(viewModel.maxImposters, maxImposters, "\(count) players")
+        }
+    }
+
+    func testRoleAssignmentNeverExceedsTheImposterCap() throws {
+        let viewModel = makeViewModel()
+        let category = try XCTUnwrap(viewModel.wordDataService.categories.first)
+        viewModel.settings.selectedDifficulties = [.medium]
+        viewModel.settings.selectedCategoryIds = [category.id]
+        viewModel.players = (0..<6).map { Player(name: "P\($0)") }
+        viewModel.imposterCount = 4
+
+        viewModel.assignRoles()
+
+        XCTAssertEqual(viewModel.imposters.count, 2)
+    }
+
+    func testNamesAsWeGoAllowsBlankNamesAtSetupAndSetsTheTableSize() {
+        let viewModel = makeViewModel()
+        viewModel.startNewGame()
+        XCTAssertEqual(viewModel.playerSetupValidation, .blankName)
+
+        viewModel.settings.enterNamesWhilePassing = true
+        viewModel.imposterCount = 2
+        viewModel.setPlayerCount(7)
+        XCTAssertEqual(viewModel.players.count, 7)
+        XCTAssertEqual(viewModel.playerSetupValidation, .valid)
+
+        viewModel.setPlayerCount(4)
+        XCTAssertEqual(viewModel.players.count, 4)
+        XCTAssertEqual(viewModel.imposterCount, 1)
+
+        viewModel.setPlayerCount(99)
+        XCTAssertEqual(viewModel.players.count, Constants.maxPlayers)
+        viewModel.setPlayerCount(0)
+        XCTAssertEqual(viewModel.players.count, Constants.minPlayers)
+    }
+
+    func testNameEnteredWhilePassingIsRequiredUniqueAndTrimmed() {
+        let viewModel = makeViewModel()
+        viewModel.settings.enterNamesWhilePassing = true
+        viewModel.players = [Player(name: "Alex"), Player(name: ""), Player(name: "")]
+        viewModel.currentRevealIndex = 1
+
+        XCTAssertTrue(viewModel.currentPlayerNeedsName)
+        XCTAssertEqual(viewModel.nameEntryValidation("  "), .blank)
+        XCTAssertEqual(viewModel.nameEntryValidation(" alex "), .duplicate)
+        XCTAssertEqual(
+            viewModel.nameEntryValidation(String(repeating: "a", count: Constants.maxPlayerNameLength + 1)),
+            .tooLong
+        )
+        XCTAssertFalse(viewModel.confirmCurrentPlayerName("ALEX"))
+        XCTAssertEqual(viewModel.players[1].name, "")
+
+        XCTAssertTrue(viewModel.confirmCurrentPlayerName("  Blair "))
+        XCTAssertEqual(viewModel.players[1].name, "Blair")
+        XCTAssertFalse(viewModel.currentPlayerNeedsName)
+    }
+
+    func testNamesEnteredInTheFirstRoundAreKeptForLaterRounds() throws {
+        let viewModel = makeViewModel()
+        let category = try XCTUnwrap(viewModel.wordDataService.categories.first)
+        viewModel.settings.selectedDifficulties = [.medium]
+        viewModel.settings.selectedCategoryIds = [category.id]
+        viewModel.settings.enterNamesWhilePassing = true
+        viewModel.startNewGame()
+        viewModel.proceedToSettings()
+        viewModel.beginRoleReveal()
+
+        for name in ["Ann", "Ben", "Cat"] {
+            XCTAssertTrue(viewModel.currentPlayerNeedsName)
+            XCTAssertTrue(viewModel.confirmCurrentPlayerName(name))
+            viewModel.playerReady()
+            viewModel.flipCard()
+            viewModel.moveToNextPlayer()
+        }
+        viewModel.endGame()
+
+        viewModel.playAgain()
+        XCTAssertEqual(viewModel.gamePhase, .roleReveal)
+        XCTAssertEqual(viewModel.players.map(\.name), ["Ann", "Ben", "Cat"])
+        for index in viewModel.players.indices {
+            viewModel.currentRevealIndex = index
+            XCTAssertFalse(viewModel.currentPlayerNeedsName)
+        }
     }
 
     private func makeViewModel(defaults: UserDefaults? = nil) -> GameViewModel {

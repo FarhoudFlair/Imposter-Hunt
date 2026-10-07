@@ -11,8 +11,10 @@ import SwiftUI
 struct RoleCardView: View {
     let isImposter: Bool
     let word: String
-    let categoryName: String
-    let showHint: Bool
+    /// Category to show this player, or nil when the category setting hides it from them
+    let categoryName: String?
+    /// Clue word to show this imposter, or nil when they get no clue
+    let clue: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var roleIconSize: CGFloat = 70
     @ScaledMetric(relativeTo: .title) private var secretWordSize: CGFloat = 32
@@ -72,6 +74,9 @@ struct RoleCardView: View {
                             .scaleEffect(hasAppeared ? 1.0 : 0.5)
                             .opacity(hasAppeared ? 1.0 : 0.0)
                     }
+                    // The glow may spill past the icon; only the icon takes layout space,
+                    // so a category and a clue both fit without scrolling
+                    .frame(height: cappedRoleIconSize + 16)
 
                     // Word or Hint Section
                     VStack(spacing: 12) {
@@ -121,30 +126,14 @@ struct RoleCardView: View {
 
     @ViewBuilder
     private var imposterContent: some View {
-        if showHint {
-            VStack(spacing: 8) {
-                Text("Category Hint")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.6))
-
-                HStack(spacing: 8) {
-                    Image(systemName: "lightbulb.fill")
-                        .foregroundStyle(.yellow)
-                    Text(categoryName)
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.yellow)
+        if categoryName != nil || clue != nil {
+            VStack(spacing: 12) {
+                if let categoryName {
+                    hintChip(title: "Category", icon: "tag.fill", text: categoryName)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.yellow.opacity(0.15))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(Color.yellow.opacity(0.3), lineWidth: 1)
-                        )
-                )
+                if let clue {
+                    hintChip(title: "Clue", icon: "lightbulb.fill", text: clue)
+                }
             }
         } else {
             VStack(spacing: 8) {
@@ -158,6 +147,33 @@ struct RoleCardView: View {
                     .italic()
             }
             .padding(.vertical, 20)
+        }
+    }
+
+    private func hintChip(title: LocalizedStringKey, icon: String, text: String) -> some View {
+        VStack(spacing: 8) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.6))
+
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                Text(text)
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.white.opacity(0.15))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
+                    )
+            )
         }
     }
 
@@ -188,8 +204,8 @@ struct RoleCardView: View {
                         )
                 )
 
-            if !categoryName.isEmpty {
-                Text(categoryName)
+            if let categoryName {
+                Label(categoryName, systemImage: "tag.fill")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.5))
                     .padding(.top, 4)
@@ -211,32 +227,23 @@ struct RoleCardView: View {
 
     // MARK: - Styling Properties
 
+    // Both roles share one look so nobody can read a role from the card's color
+    // while the phone is passed around. Only the text and icon differ.
+
     private var backgroundColor: LinearGradient {
-        if isImposter {
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.4, green: 0.1, blue: 0.1),
-                    Color(red: 0.3, green: 0.05, blue: 0.05),
-                    Color(red: 0.25, green: 0.05, blue: 0.1)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        } else {
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.1, green: 0.35, blue: 0.2),
-                    Color(red: 0.05, green: 0.25, blue: 0.15),
-                    Color(red: 0.05, green: 0.2, blue: 0.15)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
+        LinearGradient(
+            colors: [
+                Color(red: 0.2, green: 0.12, blue: 0.35),
+                Color(red: 0.14, green: 0.09, blue: 0.28),
+                Color(red: 0.1, green: 0.08, blue: 0.22)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 
     private var patternColor: Color {
-        isImposter ? .red.opacity(0.1) : .green.opacity(0.1)
+        .purple.opacity(0.1)
     }
 
     private var roleIcon: String {
@@ -244,40 +251,32 @@ struct RoleCardView: View {
     }
 
     private var iconColor: Color {
-        isImposter ? .red : .green
+        .white
     }
 
     private var iconGlowColor: Color {
-        isImposter ? .red.opacity(0.3) : .green.opacity(0.3)
+        .purple.opacity(0.3)
     }
 
     private var textColor: Color {
-        isImposter ? .red : .green
+        .white
     }
 
     private var borderGradient: LinearGradient {
-        if isImposter {
-            return LinearGradient(
-                colors: [.red.opacity(0.6), .orange.opacity(0.4)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        } else {
-            return LinearGradient(
-                colors: [.green.opacity(0.6), .mint.opacity(0.4)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
+        LinearGradient(
+            colors: [.purple.opacity(0.6), .indigo.opacity(0.4)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 }
 
-#Preview("Imposter with Hint") {
+#Preview("Imposter with Category and Clue") {
     RoleCardView(
         isImposter: true,
         word: "Elephant",
         categoryName: "Animals",
-        showHint: true
+        clue: "Memory"
     )
     .frame(width: 280, height: 420)
     .padding()
@@ -288,8 +287,8 @@ struct RoleCardView: View {
     RoleCardView(
         isImposter: true,
         word: "Elephant",
-        categoryName: "Animals",
-        showHint: false
+        categoryName: nil,
+        clue: nil
     )
     .frame(width: 280, height: 420)
     .padding()
@@ -301,7 +300,7 @@ struct RoleCardView: View {
         isImposter: false,
         word: "Elephant",
         categoryName: "Animals",
-        showHint: false
+        clue: nil
     )
     .frame(width: 280, height: 420)
     .padding()
@@ -312,8 +311,8 @@ struct RoleCardView: View {
     RoleCardView(
         isImposter: false,
         word: "Tyrannosaurus Rex",
-        categoryName: "Dinosaurs",
-        showHint: false
+        categoryName: nil,
+        clue: nil
     )
     .frame(width: 280, height: 420)
     .padding()

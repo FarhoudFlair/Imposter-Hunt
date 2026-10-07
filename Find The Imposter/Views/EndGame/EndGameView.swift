@@ -14,8 +14,20 @@ struct EndGameView: View {
 
 
     var body: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: geometry.size.height)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    // Scrolls so long imposter lists and large text sizes never push the buttons off screen
+    private var content: some View {
         VStack(spacing: 0) {
-            Spacer()
+            Spacer(minLength: 24)
 
             // Content based on reveal state
             if !viewModel.showImposterReveal {
@@ -33,7 +45,7 @@ struct EndGameView: View {
                 WordRevealView()
             }
 
-            Spacer()
+            Spacer(minLength: 28)
 
             // Bottom buttons (only show after word reveal)
             if viewModel.showWordReveal {
@@ -55,7 +67,7 @@ struct EndGameView: View {
             }
 
             Spacer()
-                .frame(height: 50)
+                .frame(height: 24)
         }
         .animation(
             reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8),
@@ -77,6 +89,7 @@ struct ReadyToRevealView: View {
 
     @State private var hasAppeared = false
     @State private var pulseScale: CGFloat = 1.0
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
 
     private var multipleImposters: Bool {
         viewModel.imposters.count > 1
@@ -116,7 +129,7 @@ struct ReadyToRevealView: View {
             // Text
             VStack(spacing: 12) {
                 Text("Game Over!")
-                    .font(.system(size: 36, weight: .bold))
+                    .font(.system(size: min(titleSize, 52), weight: .bold))
                     .foregroundStyle(.white)
 
                 Text(multipleImposters
