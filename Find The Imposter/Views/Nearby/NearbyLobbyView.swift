@@ -155,14 +155,17 @@ struct NearbyLobbyView: View {
 
     private var memberList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                if let host {
-                    playerCountStepper(host)
-                } else {
-                    Text("\(snapshot.members.count) of \(snapshot.members.count + snapshot.openSpots) players")
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    playerCount
+                    Spacer()
+                    imposterCount
                 }
-                Spacer()
-                Text("\(snapshot.imposterCount) imposter\(snapshot.imposterCount == 1 ? "" : "s")")
+                // For large text sizes
+                VStack(alignment: .leading, spacing: 4) {
+                    playerCount
+                    imposterCount
+                }
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white.opacity(0.7))
@@ -176,6 +179,19 @@ struct NearbyLobbyView: View {
                     .accessibilityIdentifier("nearby-open-spot-\(index)")
             }
         }
+    }
+
+    @ViewBuilder
+    private var playerCount: some View {
+        if let host {
+            playerCountStepper(host)
+        } else {
+            Text("\(snapshot.members.count) of \(snapshot.members.count + snapshot.openSpots) players")
+        }
+    }
+
+    private var imposterCount: some View {
+        Text("\(snapshot.imposterCount) imposter\(snapshot.imposterCount == 1 ? "" : "s")")
     }
 
     private func playerCountStepper(_ host: NearbyHostSession) -> some View {
@@ -349,6 +365,8 @@ private struct AddPlayerSheet: View {
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 .multilineTextAlignment(.center)
+                // The keyboard leaves little room, and a squeezed title would be cut off
+                .fixedSize(horizontal: false, vertical: true)
 
                 NearbyNameField(title: "Their name", text: $name, isFocused: $isNameFocused)
                     .onSubmit(add)
