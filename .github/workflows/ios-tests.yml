@@ -1,0 +1,66 @@
+name: iOS tests
+
+on:
+  pull_request:
+    paths:
+      - "Find The Imposter/**"
+      - "Find The Imposter.xcodeproj/**"
+      - "Find The ImposterTests/**"
+      - "Find The ImposterUITests/**"
+      - "*.plist"
+      - ".github/workflows/ios-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep "iPhone 17 Pro" || true
+
+      - name: Unit and UI tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project "Find The Imposter.xcodeproj" \
+            -scheme "Find The Imposter" \
+            -destination "platform=iOS Simulator,name=iPhone 17 Pro" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            -resultBundlePath "$RUNNER_TEMP/results.xcresult" \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee "$RUNNER_TEMP/test.log" \
+            | grep -E "error:|warning: .*swift|Test Case .*(passed|failed)|Executed|\*\* " || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/test.log"
+
+      - name: Release build
+        run: |
+          xcodebuild build \
+            -project "Find The Imposter.xcodeproj" \
+            -scheme "Find The Imposter" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/derived-release" \
+            -quiet CODE_SIGNING_ALLOWED=NO
+
+      - name: Keep the results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: |
+            ${{ runner.temp }}/results.xcresult
+            ${{ runner.temp }}/test.log
+          retention-days: 3
