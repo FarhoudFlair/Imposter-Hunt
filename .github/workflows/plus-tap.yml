@@ -1,0 +1,48 @@
+name: Plus button taps (temporary)
+on:
+  pull_request:
+    paths: [".github/workflows/plus-tap.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: plus-tap-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  repeat:
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [main, branch, big-target, bounce-style]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare
+        run: |
+          if [ "${{ matrix.variant }}" = main ]; then git checkout -q origin/main; else
+            git checkout -q origin/main -- "Find The ImposterUITests/ImposterHuntUITests.swift"; fi
+          python3 - "${{ matrix.variant }}" <<'PY'
+          import sys
+          p = "Find The Imposter/Views/GameSetup/GameSettingsView.swift"
+          s = open(p).read()
+          anchor = '            .disabled(count >= range.upperBound)\n'
+          assert s.count(anchor) == 1
+          if sys.argv[1] == "big-target":
+              a = '                    .foregroundStyle(count < range.upperBound ? .purple : .gray)\n'
+              assert s.count(a) == 1
+              s = s.replace(a, a + '                    .frame(width: 44, height: 44)\n                    .contentShape(Rectangle())\n')
+          if sys.argv[1] == "bounce-style":
+              s = s.replace(anchor, '            .buttonStyle(.bounce)\n' + anchor)
+          open(p, "w").write(s)
+          PY
+          git diff HEAD --stat
+      - name: Repeat
+        run: |
+          xcodebuild test -project "Find The Imposter.xcodeproj" -scheme "Find The Imposter" \
+            -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -parallel-testing-enabled NO -test-iterations 12 \
+            -only-testing:"Find The ImposterUITests/ImposterHuntUITests/testNamesAsWeGoAsksEachPlayerForAUniqueName" \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/test.log" 2>&1 || true
+          grep -E "error:|Test Case .*(passed|failed)|\*\* " "$RUNNER_TEMP/test.log"
