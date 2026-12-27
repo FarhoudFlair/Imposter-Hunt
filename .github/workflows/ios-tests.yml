@@ -73,7 +73,7 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
             -parallel-testing-enabled NO \
             -retry-tests-on-failure -test-iterations 2 \
-            -only-testing:"Find The ImposterUITests" -skip-testing:"Find The ImposterUITests/OwnPhonesE2ETests" 2>&1 \
+            -only-testing:"Find The ImposterUITests" 2>&1 \
             | tee "$RUNNER_TEMP/ui.log" \
             | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* "
 
