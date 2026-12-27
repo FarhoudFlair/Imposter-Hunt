@@ -1,6 +1,6 @@
 # Imposter Hunt
 
-An iPhone-only iOS game built with SwiftUI where players must find the imposter among them.
+An iPhone-only iOS game built with SwiftUI where players must find the imposter among them. Pass one phone around, or let 3 to 12 players use their own iPhones nearby, with no internet or server.
 
 ## Requirements
 

@@ -9,21 +9,22 @@
 Party word game for friends
 
 ## Promotional Text (170 characters max)
-Hunt the imposters with a secret word. Pass the phone to reveal roles, then spot who is bluffing. Fully local and offline. No accounts or internet required.
+Hunt the imposters with a secret word. Pass one phone around or play on your own phones, then spot who is bluffing. No accounts or internet required.
 
 ## Description (4000 characters max)
-Imposter Hunt is a fast, fun, pass-the-phone party game for 3-12 players on a single iPhone.
+Imposter Hunt is a fast, fun party game for 3-12 players. Pass a single iPhone around, or let every player use their own.
 
 Choose one or more imposters. Everyone else knows the secret word and must spot who is bluffing. After roles are revealed privately, the group debates and votes. Three hint modes, custom words, and 23 themed categories keep every round fresh.
 
 How to play
 - Enter 3-12 player names
 - Choose a difficulty, categories, and how many imposters
-- Pass the phone around for private role reveals
+- Pass the phone around for private role reveals, or host a game that nearby iPhones join with a 4-digit code
 - Word holders drop clues while imposters try to blend in
 - Reveal the imposters, then the word
 
 Features
+- Play on one shared iPhone or on everyone's own iPhone, with no internet needed
 - 23 categories with 2,070 curated, family-safe words
 - Add your own custom words (local only)
 - Three imposter hint modes including "only the starting player"
@@ -31,7 +32,7 @@ Features
 - Privacy shield when app is backgrounded
 - iPhone portrait only, iOS 17.0 and later
 
-No login, no network, no ads, no tracking. Everything stays on your device. Delete the app to remove all local data.
+No login, no internet, no ads, no tracking. When you play on your own phones, they talk directly to each other and never to a server. Delete the app to remove all local data.
 
 Perfect for road trips, parties, and game nights.
 
@@ -49,7 +50,7 @@ imposter,party,word,game,secret,guess,pass phone,friends,local,offline
 Public-figure names appear exclusively as static text clue targets in the three added people categories. The app contains no images, logos, biographies, quotations, political figures, endorsement wording, likenesses, or runtime third-party content or API calls. All entries are pre-curated, bundled, and offline.
 
 ## Review Notes
-This is a completely local, offline, single-device pass-the-phone multiplayer party game. Players add names on one iPhone and pass it around so each person can privately reveal their role (word holder or imposter). No login, accounts, network connection, or data transmission of any kind is required or performed at any time. All word selection uses the bundled static WordData.json plus optional UserDefaults-stored custom words created on the device. The app supports full accessibility (VoiceOver, Switch Control, larger text) and honors Reduce Motion. Back-to-Settings cancellation clears secret state safely. Background/foreground applies an opaque privacy shield over secret screens.
+This is an offline multiplayer party game with two ways to play. In "Start Game", players add names on one iPhone and pass it around so each person can privately reveal their role (word holder or imposter); no connection is used. In "Play on Own Phones", one iPhone hosts and nearby iPhones join with a 4-digit code. The phones find each other with Bonjour (_imposterhunt._tcp) and exchange player names and cards directly over an encrypted local connection, which is why the app asks for Local Network access. A round needs at least 3 iPhones. There is no server, login or account, and the developer receives no data. All word selection uses the bundled static WordData.json plus optional UserDefaults-stored custom words created on the device. The app supports full accessibility (VoiceOver, Switch Control, larger text) and honors Reduce Motion. Back-to-Settings cancellation clears secret state safely. Background/foreground applies an opaque privacy shield over secret screens.
 
 ## Owner-Controlled Fields
 - Privacy Policy URL: (owner to set in App Store Connect)
@@ -98,8 +99,8 @@ Screenshots committed:
 
 Character limits (current copy):
 - Subtitle: 27 / 30
-- Promotional text: 154 / 170
-- Description: 1077 / 4000
+- Promotional text: 149 / 170
+- Description: 1300 / 4000
 - Keywords: 70 / 100
 
 Product name "Imposter Hunt" used for user-facing copy. Technical project, target, module, and scheme names remain "Find The Imposter" where required by Xcode.

@@ -36,7 +36,7 @@ final class NearbyHostSession {
             case .notEnoughPlayers:
                 return "You need at least \(Constants.minPlayers) players"
             case .disconnected(let names):
-                return "Waiting for \(names.formatted()) to reconnect"
+                return "Waiting for \(names.formatted()) to reconnect. Remove them to start now."
             case .settings(let validation):
                 return validation.message
             }

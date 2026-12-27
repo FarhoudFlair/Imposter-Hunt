@@ -7,7 +7,8 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- The app collects no data: everything stays on device and nothing is transmitted. -->
+	<!-- The app collects no data. Nearby games send names and cards directly between the
+	     players' phones; nothing reaches the developer or a server. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>

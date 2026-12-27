@@ -14,6 +14,9 @@ xcodebuild build -project "Find The Imposter.xcodeproj" -scheme "Find The Impost
 afconvert input.wav -o output.m4a -f m4af -d aac -b 128000
 ```
 
+## CI
+`.github/workflows/ios-tests.yml` runs the unit and UI tests and a Release build on every pull request that changes the app.
+
 ## Architecture
 
 ### Release Scope and Shared Tests
@@ -48,6 +51,7 @@ var selectedDifficulties: Set<Difficulty> {
 | `GameSettings.swift` | Persisted settings with in-memory backing + CategoryMode/ClueMode enums + hasSeenOnboarding |
 | `CustomWordService.swift` | User-created words with UserDefaults persistence |
 | `FlippableCardView.swift` | Gesture-controlled 3D card flip animation |
+| `NearbyHostSession.swift`, `NearbyGuestSession.swift` | The two sides of a game on own phones |
 | `WordDataService.swift` | Loads `WordData.json`, random word selection by category/difficulty |
 
 ### Game Flow
@@ -56,6 +60,16 @@ Home → Player Setup (3-12 names) → Game Settings → Role Reveal (pass phone
 - Player Setup has two modes, persisted as `enterNamesWhilePassing`: enter all names up front, or set a player count and have each player type a required name on the pass-phone screen. A name is asked for only while it is blank, so names carry into Play Again and later rounds.
 - Imposters are capped at `max(1, players / 3)` so the crew always outnumbers them.
 - Role cards look identical for both roles (same color, border, and glow); only the text and icon differ, so the role can't be read from across the table.
+
+### Playing on Own Phones (nearby games)
+Home → "Play on Own Phones" → host or join → lobby → cards → debate → reveals. `gamePhase` stays `.nearby`; `GameViewModel.nearbyGame` holds the steps.
+- **The host's phone runs the game.** `NearbyHostSession` keeps the seats and deals with the same `GameViewModel` rules (`assignRoles`, `shouldShowCategory`, `shouldShowClue`, `maxImposters`). Do not copy those rules.
+- **Each phone gets its own `NearbySnapshot`** after every change and draws only from that. A snapshot must never hold something its player may not know: an imposter's has no word before the reveal (`testNothingSentToAnImposterHoldsTheWordBeforeTheReveal`).
+- `NearbyGuestSession` finds, joins and follows a game, and takes its seat back after a dropped connection. The seat belongs to a random token sent in `hello`.
+- `BonjourTransport.swift` is the only file that uses the Network framework (Bonjour, peer-to-peer Wi-Fi, TLS with a key made from the game code). MultipeerConnectivity is deprecated in Xcode 27; do not use it. Tests use the fakes in `NearbyTestSupport.swift`; `NearbyConnectionTests` uses the real network.
+- Raise `NearbyProtocol.version` when a message changes in a way older versions cannot read.
+- The Bonjour service type is in two places that must match: `NearbyNetwork.serviceType` and `NSBonjourServices` in `Imposter-Hunt-Info.plist`. That file holds only the keys Xcode cannot generate.
+- `RoundStartView`, `ReadyToRevealView`, `ImposterRevealView`, `WordRevealView` and `GameOptionsView` are shared by both ways to play, so they take values instead of reading game state (`GameOptionsView` excepted).
 
 ### Category and Clue Modes
 ```swift
