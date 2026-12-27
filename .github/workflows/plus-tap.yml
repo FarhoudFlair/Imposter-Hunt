@@ -1,34 +1,71 @@
-name: Plus button taps (temporary)
+name: Repeat the UI tests (temporary)
+
 on:
   pull_request:
-    paths: [".github/workflows/plus-tap.yml", ".github/plus/**"]
+    paths: [".github/workflows/plus-tap.yml"]
+
 permissions:
   contents: read
+
 concurrency:
-  group: plus-tap-${{ github.ref }}
+  group: repeat-ui-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
-  repeat:
+  test:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        variant: [as-is, no-transition, no-background, no-picker]
+        n: [1, 2]
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      # A simulator that has only just booted is slow enough to lose taps, so it boots before the build
+      - name: Boot the simulator
         run: |
-          cp .github/plus/TapLog.swift "Find The Imposter/"
-          cp .github/plus/PlusTapUITests.swift "Find The ImposterUITests/"
-          python3 .github/plus/patch.py "${{ matrix.variant }}"
-          git diff --stat
-      - name: Repeat
+          # The newest iOS on the machine
+          UDID=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries | sort_by(.key | [scan("[0-9]+") | tonumber])[].value[] | select(.name == "iPhone 17 Pro")]
+            | last | .udid')
+          xcrun simctl boot "$UDID"
+          echo "DESTINATION=platform=iOS Simulator,id=$UDID" >> "$GITHUB_ENV"
+
+      - name: Build for testing
         run: |
-          xcodebuild test -project "Find The Imposter.xcodeproj" -scheme "Find The Imposter" \
-            -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath "$RUNNER_TEMP/dd" \
-            -parallel-testing-enabled NO -test-iterations 12 \
-            -only-testing:"Find The ImposterUITests/PlusTapUITests" \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/test.log" 2>&1 || true
-          grep -E "error:|TAPS|\*\* " "$RUNNER_TEMP/test.log"
-          echo "=== LOG"; cut -c1-330 /tmp/taplog.txt | head -900
+          xcodebuild build-for-testing \
+            -project "Find The Imposter.xcodeproj" \
+            -scheme "Find The Imposter" \
+            -destination "$DESTINATION" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            -quiet CODE_SIGNING_ALLOWED=NO
+
+      # iOS now and then cancels a touch when the machine is busy, so a failed UI test gets one more try
+      - name: UI tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project "Find The Imposter.xcodeproj" \
+            -scheme "Find The Imposter" \
+            -destination "$DESTINATION" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
+            -parallel-testing-enabled NO \
+            -test-iterations 6 \
+            -only-testing:"Find The ImposterUITests" 2>&1 \
+            | tee "$RUNNER_TEMP/ui.log" \
+            | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* "
+
+      - name: Keep the results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repeat-${{ matrix.n }}
+          path: |
+            ${{ runner.temp }}/*.xcresult
+            ${{ runner.temp }}/*.log
+          retention-days: 3
