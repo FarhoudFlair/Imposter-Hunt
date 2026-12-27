@@ -146,6 +146,38 @@ final class ImposterHuntUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Game Settings"].waitForExistence(timeout: 5))
     }
 
+    func testHostingOnOwnPhonesShowsACodeAndWaitsForPlayers() {
+        let app = launchApp()
+        app.buttons["home-nearby"].tap()
+
+        let hostButton = app.buttons["nearby-host"]
+        XCTAssertTrue(hostButton.waitForExistence(timeout: 5))
+        XCTAssertFalse(hostButton.isEnabled)
+        XCTAssertFalse(app.buttons["nearby-join"].isEnabled)
+
+        let nameField = app.textFields["nearby-name"]
+        nameField.tap()
+        nameField.typeText("Alex\n")
+        XCTAssertTrue(hostButton.isEnabled)
+        hostButton.tap()
+
+        let code = app.staticTexts["nearby-host-code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertEqual(code.label.filter(\.isNumber).count, 4)
+        XCTAssertTrue(app.staticTexts["You need at least 3 players"].exists)
+        XCTAssertFalse(app.buttons["nearby-begin"].isEnabled)
+
+        app.buttons["nearby-settings"].tap()
+        XCTAssertTrue(app.staticTexts["Show Category"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+
+        app.buttons["nearby-leave"].tap()
+        let alert = app.alerts["End the Game?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["End Game"].tap()
+        XCTAssertTrue(app.buttons["home-start-game"].waitForExistence(timeout: 5))
+    }
+
     func testSettingsExposeCustomWordsAndPrivacyPolicy() {
         let app = launchApp()
         app.buttons["home-settings"].tap()

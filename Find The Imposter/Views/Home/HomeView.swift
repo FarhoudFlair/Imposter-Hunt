@@ -105,6 +105,11 @@ struct HomeView: View {
                         }
                         .accessibilityIdentifier("home-start-game")
 
+                        SecondaryButton("Play on Own Phones", icon: "iphone.radiowaves.left.and.right") {
+                            viewModel.startNearbyGame()
+                        }
+                        .accessibilityIdentifier("home-nearby")
+
                         SecondaryButton("Settings", icon: "gearshape.fill") {
                             viewModel.showSettings = true
                         }

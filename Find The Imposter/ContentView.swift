@@ -72,6 +72,15 @@ struct ContentView: View {
                             insertion: .move(edge: .trailing).combined(with: .opacity),
                             removal: .move(edge: .leading).combined(with: .opacity)
                         ))
+
+                case .nearby:
+                    if let nearbyGame = viewModel.nearbyGame {
+                        NearbyGameView(nearbyGame: nearbyGame)
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .trailing).combined(with: .opacity),
+                                removal: .move(edge: .leading).combined(with: .opacity)
+                            ))
+                    }
                 }
             }
             .animation(

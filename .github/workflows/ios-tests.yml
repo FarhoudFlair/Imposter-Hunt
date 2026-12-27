@@ -7,7 +7,7 @@ on:
       - "Find The Imposter.xcodeproj/**"
       - "Find The ImposterTests/**"
       - "Find The ImposterUITests/**"
-      - "*.plist"
+      - "Imposter-Hunt-Info.plist"
       - ".github/workflows/ios-tests.yml"
   workflow_dispatch:
 

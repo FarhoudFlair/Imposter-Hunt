@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Only the keys Xcode cannot generate. The rest come from the INFOPLIST_KEY_ build settings. -->
+<plist version="1.0">
+<dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_imposterhunt._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Imposter Hunt uses the local network to connect the phones of players near you when everyone plays on their own phone.</string>
+</dict>
+</plist>

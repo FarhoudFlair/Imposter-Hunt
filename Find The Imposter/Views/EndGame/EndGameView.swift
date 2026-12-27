@@ -32,17 +32,24 @@ struct EndGameView: View {
             // Content based on reveal state
             if !viewModel.showImposterReveal {
                 // Initial state - ready to reveal
-                ReadyToRevealView {
+                ReadyToRevealView(hasMultipleImposters: viewModel.imposters.count > 1) {
                     viewModel.revealImposters()
                 }
             } else if !viewModel.showWordReveal {
                 // Imposter revealed, word pending
-                ImposterRevealView {
+                ImposterRevealView(imposterNames: viewModel.imposters.map(\.name)) {
                     viewModel.revealWord()
                 }
             } else {
                 // Both revealed
-                WordRevealView()
+                WordRevealView(
+                    word: viewModel.selectedWord,
+                    categoryName: viewModel.selectedCategory?.name,
+                    categoryIcon: viewModel.selectedCategory?.icon,
+                    clue: viewModel.wasClueShown ? viewModel.selectedClue : nil,
+                    playerCount: viewModel.players.count,
+                    imposterCount: viewModel.imposters.count
+                )
             }
 
             Spacer(minLength: 28)
@@ -82,18 +89,15 @@ struct EndGameView: View {
 
 /// Initial state before any reveals
 struct ReadyToRevealView: View {
-    @Environment(GameViewModel.self) private var viewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    let onReveal: () -> Void
+    let hasMultipleImposters: Bool
+    /// Nil on a phone that waits for the host to reveal
+    let onReveal: (() -> Void)?
 
     @State private var hasAppeared = false
     @State private var pulseScale: CGFloat = 1.0
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
-
-    private var multipleImposters: Bool {
-        viewModel.imposters.count > 1
-    }
 
     var body: some View {
         VStack(spacing: 32) {
@@ -132,7 +136,7 @@ struct ReadyToRevealView: View {
                     .font(.system(size: min(titleSize, 52), weight: .bold))
                     .foregroundStyle(.white)
 
-                Text(multipleImposters
+                Text(hasMultipleImposters
                      ? "Ready to see who the imposters were?"
                      : "Ready to see who the imposter was?")
                     .font(.title3)
@@ -143,15 +147,17 @@ struct ReadyToRevealView: View {
             .offset(y: hasAppeared ? 0 : 20)
 
             // Reveal Button
-            PrimaryButton(
-                multipleImposters ? "Reveal Imposters" : "Reveal Imposter",
-                icon: "eye.fill"
-            ) {
-                onReveal()
+            if let onReveal {
+                PrimaryButton(
+                    hasMultipleImposters ? "Reveal Imposters" : "Reveal Imposter",
+                    icon: "eye.fill",
+                    action: onReveal
+                )
+                .accessibilityIdentifier("reveal-imposters")
+                .padding(.horizontal, 40)
+                .opacity(hasAppeared ? 1.0 : 0)
+                .offset(y: hasAppeared ? 0 : 30)
             }
-            .padding(.horizontal, 40)
-            .opacity(hasAppeared ? 1.0 : 0)
-            .offset(y: hasAppeared ? 0 : 30)
         }
         .onAppear {
             startAnimations()

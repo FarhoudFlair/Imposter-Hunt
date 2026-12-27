@@ -10,8 +10,34 @@ import SwiftUI
 /// Screen shown after all players have revealed, indicating who starts
 struct StartGameView: View {
     @Environment(GameViewModel.self) private var viewModel
+
+    var body: some View {
+        RoundStartView(
+            startingPlayerName: startingPlayerName,
+            categoryName: viewModel.isCategoryPublic ? viewModel.selectedCategory?.name : nil,
+            categoryIcon: viewModel.selectedCategory?.icon
+        ) {
+            PrimaryButton("End Game", icon: "flag.fill", isDestructive: true) {
+                viewModel.endGame()
+            }
+        }
+    }
+
+    private var startingPlayerName: String {
+        guard let player = viewModel.startingPlayer else { return "Someone" }
+        return player.name.isEmpty ? "Player \(viewModel.startingPlayerIndex + 1)" : player.name
+    }
+}
+
+/// Who starts and how to play, with the buttons that fit the kind of game
+struct RoundStartView<Actions: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    let startingPlayerName: String
+    /// Set only when the category is announced to the whole table
+    let categoryName: String?
+    let categoryIcon: String?
+    @ViewBuilder let actions: () -> Actions
 
     @State private var iconScale: CGFloat = 0.5
     @State private var iconOpacity: Double = 0
@@ -68,8 +94,8 @@ struct StartGameView: View {
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
 
-                            if viewModel.isCategoryPublic, let category = viewModel.selectedCategory {
-                                Label("Category: \(category.name)", systemImage: category.icon)
+                            if let categoryName {
+                                Label("Category: \(categoryName)", systemImage: categoryIcon ?? "tag.fill")
                                     .font(.headline)
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 16)
@@ -106,9 +132,8 @@ struct StartGameView: View {
 
                     Spacer(minLength: 28)
 
-                    // End Game Button
-                    PrimaryButton("End Game", icon: "flag.fill", isDestructive: true) {
-                        viewModel.endGame()
+                    VStack(spacing: 12) {
+                        actions()
                     }
                     .padding(.horizontal, Constants.largePadding)
                     .padding(.bottom, 24)
@@ -125,11 +150,6 @@ struct StartGameView: View {
         .onChange(of: reduceMotion) { _, _ in
             animateIn()
         }
-    }
-
-    private var startingPlayerName: String {
-        guard let player = viewModel.startingPlayer else { return "Someone" }
-        return player.name.isEmpty ? "Player \(viewModel.startingPlayerIndex + 1)" : player.name
     }
 
     private func animateIn() {

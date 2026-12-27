@@ -9,9 +9,15 @@ import SwiftUI
 
 /// The final word reveal with celebration
 struct WordRevealView: View {
-    @Environment(GameViewModel.self) private var viewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    let word: String
+    let categoryName: String?
+    let categoryIcon: String?
+    /// Nil when no imposter was shown the clue
+    let clue: String?
+    let playerCount: Int
+    let imposterCount: Int
 
     @State private var hasAppeared = false
     @State private var wordScale: CGFloat = 0.5
@@ -55,7 +61,7 @@ struct WordRevealView: View {
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.7))
 
-                Text(viewModel.selectedWord)
+                Text(word)
                     .font(.system(size: min(wordSize, 60), weight: .black))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
@@ -65,17 +71,17 @@ struct WordRevealView: View {
                     .padding(.horizontal, 20)
                     .scaleEffect(wordScale)
 
-                if let category = viewModel.selectedCategory {
+                if let categoryName, let categoryIcon {
                     HStack(spacing: 6) {
-                        Image(systemName: category.icon)
-                        Text(category.name)
+                        Image(systemName: categoryIcon)
+                        Text(categoryName)
                     }
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.5))
                     .padding(.top, 4)
                 }
 
-                if viewModel.wasClueShown, let clue = viewModel.selectedClue {
+                if let clue {
                     Label("Imposter clue: \(clue)", systemImage: "lightbulb.fill")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.5))
@@ -86,9 +92,9 @@ struct WordRevealView: View {
             // Summary
             VStack(spacing: 8) {
                 HStack(spacing: 4) {
-                    Text("\(viewModel.players.count) players")
+                    Text("\(playerCount) players")
                     Text("•")
-                    Text("\(viewModel.imposters.count) imposter\(viewModel.imposters.count == 1 ? "" : "s")")
+                    Text("\(imposterCount) imposter\(imposterCount == 1 ? "" : "s")")
                 }
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.4))
@@ -207,7 +213,13 @@ struct ConfettiParticle: Identifiable {
 #Preview {
     ZStack {
         AnimatedBackground()
-        WordRevealView()
+        WordRevealView(
+            word: "Elephant",
+            categoryName: "Animals",
+            categoryIcon: "pawprint.fill",
+            clue: "Memory",
+            playerCount: 5,
+            imposterCount: 1
+        )
     }
-    .environment(GameViewModel())
 }

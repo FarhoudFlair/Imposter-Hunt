@@ -9,10 +9,11 @@ import SwiftUI
 
 /// Dramatic imposter reveal animation
 struct ImposterRevealView: View {
-    @Environment(GameViewModel.self) private var viewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    let onContinue: () -> Void
+    let imposterNames: [String]
+    /// Nil on a phone that waits for the host to reveal the word
+    let onContinue: (() -> Void)?
 
     @State private var hasAppeared = false
     @State private var shakeOffset: CGFloat = 0
@@ -54,14 +55,14 @@ struct ImposterRevealView: View {
 
             // Text
             VStack(spacing: 16) {
-                Text(viewModel.imposters.count > 1 ? "The Imposters were..." : "The Imposter was...")
+                Text(imposterNames.count > 1 ? "The Imposters were..." : "The Imposter was...")
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.7))
 
                 // Imposter Names
                 VStack(spacing: 8) {
-                    ForEach(viewModel.imposters) { imposter in
-                        Text(imposter.name.isEmpty ? "Unknown" : imposter.name)
+                    ForEach(imposterNames, id: \.self) { name in
+                        Text(name.isEmpty ? "Unknown" : name)
                             .font(.system(size: min(nameSize, 48), weight: .bold))
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
@@ -80,12 +81,13 @@ struct ImposterRevealView: View {
             .offset(y: hasAppeared ? 0 : 20)
 
             // Continue Button
-            PrimaryButton("Reveal the Word", icon: "text.bubble.fill") {
-                onContinue()
+            if let onContinue {
+                PrimaryButton("Reveal the Word", icon: "text.bubble.fill", action: onContinue)
+                    .accessibilityIdentifier("reveal-word")
+                    .padding(.horizontal, 40)
+                    .opacity(hasAppeared ? 1.0 : 0)
+                    .offset(y: hasAppeared ? 0 : 30)
             }
-            .padding(.horizontal, 40)
-            .opacity(hasAppeared ? 1.0 : 0)
-            .offset(y: hasAppeared ? 0 : 30)
         }
         .onAppear {
             startAnimations()
@@ -128,7 +130,6 @@ struct ImposterRevealView: View {
 #Preview {
     ZStack {
         AnimatedBackground()
-        ImposterRevealView {}
+        ImposterRevealView(imposterNames: ["Alex"]) {}
     }
-    .environment(GameViewModel())
 }
