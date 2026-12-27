@@ -45,7 +45,7 @@ struct NearbyEntryView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         requirement("iphone", "Each phone needs Imposter Hunt. Anyone without one can share")
                         requirement("wifi", "Keep Wi-Fi on. You don't need internet or a network")
-                        requirement("person.3.fill", "With more than 8 players, join the same Wi-Fi network or hotspot")
+                        requirement("person.3.fill", "With more than 8 phones, join the same Wi-Fi network or hotspot")
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
