@@ -28,44 +28,22 @@ struct NearbyEntryView: View {
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
 
-                        Text("One player hosts and everyone else joins. Each card shows up on its player's own phone.")
+                        Text("One player hosts and the others join. Players can also share a phone and pass it around.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.6))
                             .multilineTextAlignment(.center)
                     }
                     .padding(.top, 20)
 
-                    TextField(
-                        "Your name",
-                        text: Binding(
-                            get: { viewModel.nearbyPlayerName },
-                            set: { viewModel.nearbyPlayerName = String($0.prefix(Constants.maxPlayerNameLength)) }
-                        )
-                    )
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.words)
-                    .submitLabel(.done)
-                    .focused($isNameFocused)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                    .background(
-                        RoundedRectangle(cornerRadius: Constants.cornerRadius)
-                            .fill(Color.elevatedBackground)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Constants.cornerRadius)
-                                    .strokeBorder(
-                                        isNameFocused ? Color.purple.opacity(0.5) : Color.white.opacity(0.1),
-                                        lineWidth: isNameFocused ? 2 : 1
-                                    )
-                            )
+                    NearbyNameField(
+                        title: "Your name",
+                        text: Bindable(viewModel).nearbyPlayerName,
+                        isFocused: $isNameFocused
                     )
                     .accessibilityIdentifier("nearby-name")
 
                     VStack(alignment: .leading, spacing: 14) {
-                        requirement("iphone", "Every player needs an iPhone with Imposter Hunt")
+                        requirement("iphone", "Each phone needs Imposter Hunt. Anyone without one can share")
                         requirement("wifi", "Keep Wi-Fi on. You don't need internet or a network")
                         requirement("person.3.fill", "With more than 8 players, join the same Wi-Fi network or hotspot")
                     }
@@ -116,6 +94,43 @@ struct NearbyEntryView: View {
                 .foregroundStyle(.white.opacity(0.8))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// A large field for a player's name, cut off at the longest name the game allows
+struct NearbyNameField: View {
+    let title: String
+    @Binding var text: String
+    var isFocused: FocusState<Bool>.Binding
+
+    var body: some View {
+        TextField(
+            title,
+            text: Binding(
+                get: { text },
+                set: { text = String($0.prefix(Constants.maxPlayerNameLength)) }
+            )
+        )
+        .font(.title2.weight(.semibold))
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.center)
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.words)
+        .submitLabel(.done)
+        .focused(isFocused)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(
+            RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                .fill(Color.elevatedBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                        .strokeBorder(
+                            isFocused.wrappedValue ? Color.purple.opacity(0.5) : Color.white.opacity(0.1),
+                            lineWidth: isFocused.wrappedValue ? 2 : 1
+                        )
+                )
+        )
     }
 }
 

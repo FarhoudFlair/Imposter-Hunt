@@ -35,7 +35,7 @@ struct PrivacyPolicyView: View {
                             "Settings and custom words stay on the device in UserDefaults. Player names stay in memory for the current session only."
                         )
                         policyStatement(
-                            "When everyone plays on their own phone, player names and cards are sent directly between those phones. The host's name is visible to nearby devices while the game is open. Nothing goes to a server."
+                            "When you play on several phones, player names and cards are sent directly between those phones. The host's name is visible to nearby devices while the game is open. Nothing goes to a server."
                         )
                         policyStatement("Deleting the app removes its locally stored data.")
                         policyStatement(

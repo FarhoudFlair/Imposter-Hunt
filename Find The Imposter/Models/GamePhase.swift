@@ -15,6 +15,6 @@ enum GamePhase: Equatable {
     case roleReveal
     case playing
     case endGame
-    /// Each player uses their own phone; `NearbyGame` holds the steps
+    /// A game over several phones; `NearbyGame` holds the steps
     case nearby
 }

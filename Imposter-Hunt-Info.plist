@@ -8,6 +8,6 @@
 		<string>_imposterhunt._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Imposter Hunt uses the local network to connect the phones of players near you when everyone plays on their own phone.</string>
+	<string>Imposter Hunt uses the local network to connect the phones of players near you when you play on several phones.</string>
 </dict>
 </plist>

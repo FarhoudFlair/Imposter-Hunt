@@ -90,7 +90,7 @@ final class NearbyGameTests: XCTestCase {
     func testTheHostCanRemoveAPlayerInTheLobby() throws {
         let host = makeHost()
         let guest = join("Blair")
-        let seat = try XCTUnwrap(guest.snapshot?.you)
+        let seat = try XCTUnwrap(guest.snapshot?.yours.first)
 
         host.removePlayer(id: seat)
         XCTAssertEqual(guest.status, .browsing)
@@ -101,8 +101,9 @@ final class NearbyGameTests: XCTestCase {
 
     func testBeginningNeedsThreeConnectedPlayers() {
         let host = makeHost()
+        XCTAssertEqual(host.beginIssue, .openSpots(2))
         join("Blair")
-        XCTAssertEqual(host.beginIssue, .notEnoughPlayers)
+        XCTAssertEqual(host.beginIssue, .openSpots(1))
         host.beginRound()
         XCTAssertEqual(host.stage, .lobby)
 
@@ -117,7 +118,7 @@ final class NearbyGameTests: XCTestCase {
 
     func testEveryPhoneGetsItsOwnCardAndOneSharedWord() {
         let (host, guests) = startRound()
-        let cards = [host.snapshot.card] + guests.map { $0.snapshot?.card }
+        let cards = [host.snapshot.cards.first] + guests.map { $0.snapshot?.cards.first }
 
         XCTAssertEqual(cards.compactMap { $0 }.count, 3)
         XCTAssertEqual(cards.filter { $0?.isImposter == true }.count, 1)
@@ -138,13 +139,13 @@ final class NearbyGameTests: XCTestCase {
             host.endRound()
             host.revealImposters()
 
-            for (guest, link) in zip(guests, network.hostLinks) where guest.snapshot?.card?.isImposter == true {
+            for (guest, link) in zip(guests, network.hostLinks) where guest.snapshot?.cards.first?.isImposter == true {
                 let snapshots = link.sent.compactMap { data -> NearbySnapshot? in
                     guard case .snapshot(let snapshot)? = NearbyProtocol.decode(HostMessage.self, from: data) else { return nil }
                     return snapshot
                 }
                 XCTAssertFalse(snapshots.isEmpty)
-                XCTAssertTrue(snapshots.allSatisfy { $0.card?.word == nil && $0.wordReveal == nil })
+                XCTAssertTrue(snapshots.allSatisfy { $0.cards.allSatisfy { $0.word == nil } && $0.wordReveal == nil })
                 XCTAssertTrue(snapshots.filter { $0.stage == .cards || $0.stage == .playing }.allSatisfy { $0.imposterNames == nil })
             }
 
@@ -164,7 +165,7 @@ final class NearbyGameTests: XCTestCase {
         let category = try XCTUnwrap(game.selectedCategory)
 
         for snapshot in snapshots {
-            let card = try XCTUnwrap(snapshot.card)
+            let card = try XCTUnwrap(snapshot.cards.first)
             XCTAssertEqual(card.categoryName, category.name)
             XCTAssertEqual(card.clue, card.isImposter ? game.selectedClue : nil)
             XCTAssertNil(snapshot.startingPlayerName, "Who starts is announced after the cards")
@@ -178,12 +179,12 @@ final class NearbyGameTests: XCTestCase {
     func testTheDebateStartsOnceEveryoneHasSeenTheirCard() {
         let (host, guests) = startRound()
 
-        host.hostSawCard()
-        guests[0].sawCard()
+        look(host)
+        look(guests[0])
         XCTAssertEqual(host.stage, .cards)
         XCTAssertEqual(host.snapshot.playersStillLooking.map(\.name), ["Casey"])
 
-        guests[1].sawCard()
+        look(guests[1])
         XCTAssertEqual(host.stage, .playing)
         XCTAssertEqual(guests.map { $0.snapshot?.stage }, [.playing, .playing])
     }
@@ -207,7 +208,7 @@ final class NearbyGameTests: XCTestCase {
         host.beginRound()
         XCTAssertEqual(guests.map { $0.snapshot?.stage }, [.cards, .cards])
         XCTAssertEqual(guests.map { $0.snapshot?.round }, [2, 2])
-        XCTAssertEqual(guests.map { $0.snapshot?.hasSeenOwnCard }, [false, false])
+        XCTAssertEqual(guests.map { $0.snapshot?.nextOwnPlayer?.name }, ["Blair", "Casey"])
     }
 
     func testGoingBackToTheLobbyClearsTheSecret() {
@@ -219,7 +220,7 @@ final class NearbyGameTests: XCTestCase {
 
         host.backToLobby()
         XCTAssertEqual(game.selectedWord, "")
-        XCTAssertNil(guests[0].snapshot?.card)
+        XCTAssertEqual(guests[0].snapshot?.cards, [])
         XCTAssertNil(guests[0].snapshot?.wordReveal)
         XCTAssertEqual(join("Dana").status, .joined)
     }
@@ -236,23 +237,23 @@ final class NearbyGameTests: XCTestCase {
         scheduler.runAll()
 
         XCTAssertEqual(guests[0].status, .joined)
-        XCTAssertEqual(guests[0].snapshot?.you, before.you)
-        XCTAssertEqual(guests[0].snapshot?.card, before.card)
+        XCTAssertEqual(guests[0].snapshot?.yours, before.yours)
+        XCTAssertEqual(guests[0].snapshot?.cards, before.cards)
         XCTAssertTrue(host.snapshot.members[1].isConnected)
         XCTAssertEqual(host.snapshot.members.count, 3)
     }
 
     func testReadyTappedWhileDisconnectedStillCounts() {
         let (host, guests) = startRound()
-        host.hostSawCard()
-        guests[1].sawCard()
+        look(host)
+        look(guests[1])
 
         network.advertised = nil
         network.guestLinks[0].drop()
         network.hostLinks[0].drop()
         XCTAssertEqual(guests[0].status, .reconnecting)
-        guests[0].sawCard()
-        XCTAssertEqual(guests[0].snapshot?.hasSeenOwnCard, true)
+        look(guests[0])
+        XCTAssertEqual(guests[0].snapshot?.nextOwnPlayer, nil)
         XCTAssertEqual(host.stage, .cards)
 
         host.resumeFromBackground()
@@ -274,12 +275,12 @@ final class NearbyGameTests: XCTestCase {
 
     func testAPlayerWhoReopensTheAppTakesTheirSeatBack() {
         let (host, guests) = startRound()
-        let card = guests[0].snapshot?.card
+        let cards = guests[0].snapshot?.cards
         network.hostLinks[0].drop()
 
         let reopened = join("blair")
         XCTAssertEqual(reopened.status, .joined)
-        XCTAssertEqual(reopened.snapshot?.card, card)
+        XCTAssertEqual(reopened.snapshot?.cards, cards)
         XCTAssertEqual(host.snapshot.members.count, 3)
     }
 
@@ -287,9 +288,9 @@ final class NearbyGameTests: XCTestCase {
         let host = makeHost()
         let guests = ["Blair", "Casey", "Dana"].map { join($0) }
         host.beginRound()
-        host.hostSawCard()
-        guests[0].sawCard()
-        guests[1].sawCard()
+        look(host)
+        look(guests[0])
+        look(guests[1])
         XCTAssertEqual(host.stage, .cards)
 
         guests[2].leave()
@@ -315,7 +316,7 @@ final class NearbyGameTests: XCTestCase {
         host.beginRound()
         XCTAssertEqual(host.stage, .lobby)
         XCTAssertEqual(guests[0].snapshot?.stage, .lobby)
-        XCTAssertEqual(host.beginIssue, .notEnoughPlayers)
+        XCTAssertEqual(host.beginIssue, .openSpots(1))
     }
 
     func testFewerPlayersLowerTheImposterCount() {
@@ -326,6 +327,8 @@ final class NearbyGameTests: XCTestCase {
         XCTAssertEqual(guests[0].snapshot?.imposterCount, 2)
 
         guests[4].leave()
+        XCTAssertEqual(game.imposterCount, 2, "The host still expects six players")
+        host.setPlayerCount(5)
         XCTAssertEqual(game.imposterCount, 1)
         XCTAssertEqual(guests[0].snapshot?.imposterCount, 1)
     }
@@ -347,6 +350,205 @@ final class NearbyGameTests: XCTestCase {
         XCTAssertEqual(game.gamePhase, .home)
         XCTAssertNil(game.nearbyGame)
         XCTAssertTrue(game.players.isEmpty)
+    }
+
+    // MARK: - Shared phones
+
+    func testOpenSpotsAreFilledFromAnyPhone() {
+        let host = makeHost()
+        host.setPlayerCount(6)
+        let guests = [join("Blair"), join("Casey")]
+        XCTAssertEqual(guests[0].snapshot?.openSpots, 3)
+        XCTAssertEqual(host.beginIssue, .openSpots(3))
+
+        host.addPlayer(name: "Dana")
+        guests[0].addPlayer(name: " Eli ")
+        guests[0].addPlayer(name: "Finn")
+        XCTAssertNil(host.beginIssue)
+        XCTAssertEqual(host.snapshot.ownMembers.map(\.name), ["Alex", "Dana"])
+        XCTAssertEqual(guests[0].snapshot?.ownMembers.map(\.name), ["Blair", "Eli", "Finn"])
+        XCTAssertEqual(guests[1].snapshot?.ownMembers.map(\.name), ["Casey"])
+        XCTAssertEqual(guests[1].snapshot?.members.map(\.name), ["Alex", "Blair", "Casey", "Dana", "Eli", "Finn"])
+        XCTAssertEqual(guests[1].snapshot?.members.map(\.isOnOwnPhone), [true, true, true, false, false, false])
+    }
+
+    func testOnePhoneCanHoldEveryone() {
+        let host = makeHost()
+        host.addPlayer(name: "Blair")
+        host.addPlayer(name: "Casey")
+        host.beginRound()
+
+        XCTAssertEqual(host.snapshot.cards.count, 3)
+        look(host)
+        XCTAssertEqual(host.stage, .playing)
+    }
+
+    func testAPlayerWhoDoesNotFitIsNotAdded() {
+        let host = makeHost()
+        let guest = join("Blair")
+
+        guest.addPlayer(name: "alex")
+        XCTAssertEqual(guest.notice, NearbyRejection.nameTaken.message)
+        guest.addPlayer(name: " ")
+        XCTAssertEqual(guest.notice, NearbyRejection.invalidName.message)
+
+        host.addPlayer(name: "Casey")
+        guest.addPlayer(name: "Dana")
+        XCTAssertEqual(guest.notice, NearbyRejection.noOpenSpot.message)
+        XCTAssertEqual(guest.status, .joined)
+        XCTAssertEqual(host.snapshot.members.map(\.name), ["Alex", "Blair", "Casey"])
+
+        host.setPlayerCount(4)
+        guest.addPlayer(name: "Dana")
+        XCTAssertNil(guest.notice)
+        XCTAssertEqual(guest.snapshot?.ownMembers.map(\.name), ["Blair", "Dana"])
+    }
+
+    func testThePlayerCountStaysBetweenThePlayersInTheGameAndTwelve() {
+        let host = makeHost()
+        (2...4).forEach { join("Player \($0)") }
+        XCTAssertEqual(host.playerCount, 4, "An extra phone raises the count by itself")
+
+        host.setPlayerCount(2)
+        XCTAssertEqual(host.playerCount, 4)
+        host.setPlayerCount(20)
+        XCTAssertEqual(host.playerCount, Constants.maxPlayers)
+        XCTAssertEqual(host.snapshot.openSpots, 8)
+    }
+
+    func testOpenSpotsCountForTheImposterLimit() {
+        let host = makeHost()
+        XCTAssertEqual(game.maxImposters, 1)
+        host.setPlayerCount(6)
+        XCTAssertEqual(game.maxImposters, 2)
+    }
+
+    func testASharedPhoneGetsOnlyItsOwnPlayersCards() throws {
+        let (host, guests) = startSharedRound()
+        let phones = [host.snapshot] + guests.compactMap(\.snapshot)
+
+        for phone in phones {
+            XCTAssertEqual(phone.cards.map(\.playerID), phone.yours)
+        }
+        let cards = phones.flatMap(\.cards)
+        XCTAssertEqual(cards.count, 5)
+        XCTAssertEqual(cards.filter(\.isImposter).count, 1)
+        XCTAssertTrue(cards.allSatisfy { $0.word == ($0.isImposter ? nil : game.selectedWord) })
+    }
+
+    func testTheDebateWaitsForEveryPlayerOnASharedPhone() throws {
+        let (host, guests) = startSharedRound()
+        look(host)
+        look(guests[1])
+        XCTAssertEqual(host.snapshot.playersStillLooking.map(\.name), ["Blair", "Eli"])
+
+        let blair = try XCTUnwrap(guests[0].snapshot?.nextOwnPlayer)
+        guests[0].sawCard(playerID: blair.id)
+        XCTAssertEqual(guests[0].snapshot?.nextOwnPlayer?.name, "Eli")
+        XCTAssertEqual(host.stage, .cards)
+
+        look(guests[0])
+        XCTAssertEqual(host.stage, .playing)
+    }
+
+    func testAPhoneCannotAnswerForPlayersOnOtherPhones() throws {
+        let (host, _) = startSharedRound()
+        let alex = try XCTUnwrap(host.snapshot.yours.first)
+        let message = try XCTUnwrap(NearbyProtocol.encode(GuestMessage.sawCard(round: 1, playerID: alex)))
+        network.guestLinks[0].send(message)
+        XCTAssertFalse(try XCTUnwrap(host.snapshot.member(alex)).hasSeenCard)
+
+        host.startPlaying()
+        host.endRound()
+        host.revealImposters()
+        host.revealWord()
+        host.backToLobby()
+        for id in host.snapshot.yours {
+            network.guestLinks[0].send(try XCTUnwrap(NearbyProtocol.encode(GuestMessage.removePlayer(id: id))))
+        }
+        XCTAssertEqual(host.snapshot.members.count, 5)
+    }
+
+    func testASharedPhoneKeepsItsPlayersAfterADroppedConnection() throws {
+        let (host, guests) = startSharedRound()
+        let cards = try XCTUnwrap(guests[0].snapshot?.cards)
+        look(host)
+        look(guests[1])
+
+        network.advertised = nil
+        network.guestLinks[0].drop()
+        network.hostLinks[0].drop()
+        XCTAssertEqual(host.snapshot.members.filter { !$0.isConnected }.map(\.name), ["Blair", "Eli"])
+        look(guests[0])
+        XCTAssertNil(guests[0].snapshot?.nextOwnPlayer)
+
+        host.resumeFromBackground()
+        scheduler.runAll()
+        XCTAssertEqual(guests[0].snapshot?.cards, cards)
+        XCTAssertEqual(host.stage, .playing, "Both cards looked at while offline count")
+    }
+
+    func testPlayersLeaveWithTheirSharedPhone() {
+        let (host, guests) = startSharedRound()
+        look(host)
+        look(guests[1])
+        guests[0].leave()
+        XCTAssertEqual(host.stage, .playing)
+
+        host.endRound()
+        host.revealImposters()
+        host.revealWord()
+        host.beginRound()
+        XCTAssertEqual(host.stage, .cards)
+        XCTAssertEqual(host.snapshot.members.map(\.name), ["Alex", "Casey", "Dana"])
+        XCTAssertEqual(host.playerCount, 3)
+    }
+
+    func testSharedPlayersAreRemovedByTheirPhoneOrTheHost() throws {
+        let host = makeHost()
+        host.setPlayerCount(5)
+        let guests = [join("Blair"), join("Casey")]
+        guests[0].addPlayer(name: "Dana")
+        guests[0].addPlayer(name: "Eli")
+
+        guests[0].removePlayer(id: try XCTUnwrap(guests[0].snapshot?.yours[1]))
+        XCTAssertEqual(host.snapshot.members.map(\.name), ["Alex", "Blair", "Casey", "Eli"])
+        XCTAssertEqual(host.snapshot.openSpots, 1)
+
+        host.removePlayer(id: try XCTUnwrap(guests[0].snapshot?.yours[1]))
+        XCTAssertEqual(guests[0].status, .joined)
+        XCTAssertEqual(guests[0].snapshot?.ownMembers.map(\.name), ["Blair"])
+
+        guests[0].addPlayer(name: "Dana")
+        host.removePlayer(id: try XCTUnwrap(guests[0].snapshot?.yours[0]))
+        XCTAssertEqual(guests[0].status, .browsing)
+        XCTAssertEqual(host.snapshot.members.map(\.name), ["Alex", "Casey"])
+    }
+
+    func testASharedPlayerCanMoveToTheirOwnPhone() {
+        let host = makeHost()
+        host.addPlayer(name: "Blair")
+        join("Casey")
+
+        let blair = join("blair")
+        XCTAssertEqual(blair.status, .joined)
+        XCTAssertEqual(host.snapshot.ownMembers.map(\.name), ["Alex"])
+        XCTAssertEqual(blair.snapshot?.ownMembers.map(\.name), ["Blair"])
+        XCTAssertEqual(host.snapshot.members.count, 3)
+        XCTAssertNil(host.beginIssue)
+    }
+
+    /// Otherwise anyone with the code could read a card by typing its player's name
+    func testNobodyTakesASharedPlayersCardDuringARound() {
+        let (host, guests) = startSharedRound()
+        XCTAssertEqual(join("Dana").notice, NearbyRejection.nameTaken.message)
+        XCTAssertEqual(join("Eli").notice, NearbyRejection.nameTaken.message)
+
+        let cards = guests[0].snapshot?.cards
+        network.hostLinks[0].drop()
+        let eli = join("Eli")
+        XCTAssertEqual(eli.snapshot?.cards, cards.map { [$0[1]] }, "The shared phone is gone, so Eli continues on another")
+        XCTAssertEqual(host.snapshot.members.count, 5)
     }
 
     // MARK: - Message framing
@@ -399,9 +601,34 @@ final class NearbyGameTests: XCTestCase {
         return (host, guests)
     }
 
+    /// Alex and Dana share the host's phone, Blair and Eli share a joined one, Casey has their own
+    private func startSharedRound() -> (NearbyHostSession, [NearbyGuestSession]) {
+        let host = makeHost()
+        host.setPlayerCount(5)
+        let guests = [join("Blair"), join("Casey")]
+        host.addPlayer(name: "Dana")
+        guests[0].addPlayer(name: "Eli")
+        host.beginRound()
+        XCTAssertEqual(host.stage, .cards)
+        return (host, guests)
+    }
+
+    /// Every player on the phone looks at their card
+    private func look(_ host: NearbyHostSession) {
+        while host.stage == .cards, let player = host.snapshot.nextOwnPlayer {
+            host.sawCard(playerID: player.id)
+        }
+    }
+
+    private func look(_ guest: NearbyGuestSession) {
+        while guest.snapshot?.stage == .cards, let player = guest.snapshot?.nextOwnPlayer {
+            guest.sawCard(playerID: player.id)
+        }
+    }
+
     private func finishLooking(_ host: NearbyHostSession, _ guests: [NearbyGuestSession]) {
-        host.hostSawCard()
-        guests.forEach { $0.sawCard() }
+        look(host)
+        guests.forEach(look)
     }
 
     /// Says hello over a bare connection and returns the host's answer

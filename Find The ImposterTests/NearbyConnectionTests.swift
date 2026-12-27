@@ -24,20 +24,24 @@ final class NearbyConnectionTests: XCTestCase {
             join(guest, code: "4821")
             wait("\(guest.name) joins") { guest.status == .joined }
         }
-        wait("the host sees three players") { self.host.snapshot.members.count == 3 }
+        host.setPlayerCount(4)
+        guests[1].addPlayer(name: "Dana")
+        wait("the host sees four players") { self.host.snapshot.members.count == 4 }
 
         host.beginRound()
-        wait("cards arrive") { self.guests.allSatisfy { $0.snapshot?.card != nil } }
-        let cards = guests.map { $0.snapshot?.card }
+        wait("cards arrive") { self.guests.map { $0.snapshot?.cards.count } == [1, 2] }
+        let cards = guests.map { $0.snapshot?.cards }
 
         host.resumeFromBackground()
         wait("both phones reconnect") {
             self.guests.allSatisfy { $0.status == .joined } && self.host.snapshot.members.allSatisfy(\.isConnected)
         }
-        XCTAssertEqual(guests.map { $0.snapshot?.card }, cards)
+        XCTAssertEqual(guests.map { $0.snapshot?.cards }, cards)
 
-        host.hostSawCard()
-        guests.forEach { $0.sawCard() }
+        host.snapshot.yours.forEach(host.sawCard)
+        for guest in guests {
+            guest.snapshot?.yours.forEach(guest.sawCard)
+        }
         wait("the debate starts everywhere") { self.guests.allSatisfy { $0.snapshot?.stage == .playing } }
 
         host.close()

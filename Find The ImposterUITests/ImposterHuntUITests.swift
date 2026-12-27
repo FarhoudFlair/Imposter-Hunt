@@ -159,7 +159,7 @@ final class ImposterHuntUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Game Settings"].waitForExistence(timeout: 5))
     }
 
-    func testHostingOnOwnPhonesShowsACodeAndWaitsForPlayers() {
+    func testHostingShowsACodeAndFillsOpenSpotsOnThisPhone() {
         let app = launchApp()
         app.buttons["home-nearby"].tap()
 
@@ -175,8 +175,17 @@ final class ImposterHuntUITests: XCTestCase {
         let code = app.staticTexts["nearby-host-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
         XCTAssertEqual(code.label.filter(\.isNumber).count, 4)
-        XCTAssertTrue(app.staticTexts["You need at least 3 players"].exists)
+        XCTAssertTrue(app.staticTexts["2 spots are still open"].exists)
         XCTAssertFalse(app.buttons["nearby-begin"].isEnabled)
+
+        for name in ["Blair", "Casey"] {
+            tapOnceStill(app.buttons["nearby-open-spot-0"])
+            let field = app.textFields["nearby-shared-name"]
+            enter("\(name)\n", into: field)
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Remove \(name)"].waitForExistence(timeout: 5))
+        }
+        XCTAssertTrue(app.buttons["nearby-begin"].isEnabled)
 
         app.buttons["nearby-settings"].tap()
         XCTAssertTrue(app.staticTexts["Show Category"].waitForExistence(timeout: 5))

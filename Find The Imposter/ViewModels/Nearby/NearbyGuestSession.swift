@@ -27,7 +27,7 @@ final class NearbyGuestSession {
     private(set) var status: Status = .browsing
     private(set) var games: [NearbyGameListing] = []
     private(set) var serviceState: NearbyServiceState = .starting
-    /// The last thing the player should know on the join screen, such as a wrong code
+    /// The last thing the player should know while joining or in the lobby, such as a wrong code
     private(set) var notice: String?
     /// The current moment of the game, or nil before joining
     private(set) var snapshot: NearbySnapshot?
@@ -40,7 +40,8 @@ final class NearbyGuestSession {
     @ObservationIgnored private var gameID = ""
     @ObservationIgnored private var code = ""
     @ObservationIgnored private var link: NearbyLink?
-    /// The last round whose card this player has looked at
+    /// The players on this phone who have looked at their card in `seenRound`
+    @ObservationIgnored private var seenPlayers: Set<UUID> = []
     @ObservationIgnored private var seenRound: Int?
     /// Goes up with each connection attempt, so that an old timer does nothing
     @ObservationIgnored private var attempt = 0
@@ -85,15 +86,29 @@ final class NearbyGuestSession {
         notice = nil
     }
 
-    func sawCard() {
-        guard var snapshot, snapshot.stage == .cards else { return }
-        seenRound = snapshot.round
+    /// Asks the host for an open spot for someone who shares this phone
+    func addPlayer(name: String) {
+        notice = nil
+        send(.addPlayer(name: name))
+    }
+
+    func removePlayer(id: UUID) {
+        send(.removePlayer(id: id))
+    }
+
+    func sawCard(playerID: UUID) {
+        guard var snapshot, snapshot.stage == .cards, snapshot.yours.contains(playerID) else { return }
+        if seenRound != snapshot.round {
+            seenRound = snapshot.round
+            seenPlayers = []
+        }
+        seenPlayers.insert(playerID)
         // Show it right away, even when the host hears about it only after a reconnection
-        if let index = snapshot.members.firstIndex(where: { $0.id == snapshot.you }) {
+        if let index = snapshot.members.firstIndex(where: { $0.id == playerID }) {
             snapshot.members[index].hasSeenCard = true
         }
         self.snapshot = snapshot
-        send(.sawCard(round: snapshot.round))
+        send(.sawCard(round: snapshot.round, playerID: playerID))
     }
 
     /// Leaves for good; the session is not used again
@@ -169,16 +184,23 @@ final class NearbyGuestSession {
         switch message {
         case .snapshot(let snapshot):
             self.snapshot = snapshot
+            if status == .joined, snapshot.stage != .lobby {
+                notice = nil
+            }
             if status != .joined {
                 status = .joined
                 browser.stop()
             }
-            if snapshot.stage == .cards, snapshot.round == seenRound, !snapshot.hasSeenOwnCard {
-                // The connection dropped before the host heard about it
-                sawCard()
+            if snapshot.stage == .cards, snapshot.round == seenRound {
+                // The connection dropped before the host heard about these
+                for player in snapshot.ownMembers where !player.hasSeenCard && seenPlayers.contains(player.id) {
+                    sawCard(playerID: player.id)
+                }
             }
         case .rejected(let reason):
             returnToBrowsing(notice: reason.message)
+        case .playerNotAdded(let reason):
+            notice = reason.message
         case .removed:
             returnToBrowsing(notice: "The host removed you from the game.")
         case .gameClosed:
@@ -196,6 +218,7 @@ final class NearbyGuestSession {
         }
         snapshot = nil
         seenRound = nil
+        seenPlayers = []
         status = .browsing
     }
 

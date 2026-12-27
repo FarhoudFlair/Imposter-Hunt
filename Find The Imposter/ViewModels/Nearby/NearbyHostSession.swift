@@ -8,33 +8,39 @@ import Foundation
 /// Runs a nearby game on the host's phone.
 ///
 /// The host deals with the same rules as the pass-the-phone game (`GameViewModel`) and
-/// sends every player a snapshot of their own.
+/// sends every phone a snapshot of its own. A phone holds one player or several who pass it around.
 @Observable
 final class NearbyHostSession {
-    private struct Seat {
-        /// Known to everyone at the table
+    private struct Phone {
         let id: UUID
-        /// Known only to this player's phone; nil for the host
+        /// Known only to this phone; nil for the host's
         var token: UUID?
-        var name: String
         var isConnected: Bool
-        /// Left on purpose during a round; the seat goes when the round is over
-        var hasLeft = false
-        var hasSeenCard = false
 
         var isHost: Bool { token == nil }
     }
 
+    private struct Seat {
+        /// Known to everyone at the table
+        let id: UUID
+        /// The first seat with a phone's ID belongs to its owner, the others share it
+        var phoneID: UUID
+        var name: String
+        /// Left on purpose during a round; the seat goes when the round is over
+        var hasLeft = false
+        var hasSeenCard = false
+    }
+
     /// Why a round cannot start yet
     enum BeginIssue: Equatable {
-        case notEnoughPlayers
+        case openSpots(Int)
         case disconnected([String])
         case settings(GameViewModel.GameStartValidation)
 
         var message: String? {
             switch self {
-            case .notEnoughPlayers:
-                return "You need at least \(Constants.minPlayers) players"
+            case .openSpots(let count):
+                return count == 1 ? "1 spot is still open" : "\(count) spots are still open"
             case .disconnected(let names):
                 return "Waiting for \(names.formatted()) to reconnect. Remove them to start now."
             case .settings(let validation):
@@ -47,14 +53,18 @@ final class NearbyHostSession {
     let gameID: String
     private(set) var serviceState: NearbyServiceState = .starting
     private(set) var stage: NearbySnapshot.Stage = .lobby
+    /// How many players the host expects, joined or not
+    private(set) var playerCount = Constants.minPlayers
 
     private let game: GameViewModel
     private let advertiser: NearbyAdvertiser
+    private var phones: [Phone]
     private var seats: [Seat]
     private var round = 0
 
     /// Connections that have not said hello yet
     @ObservationIgnored private var newLinks: [ObjectIdentifier: NearbyLink] = [:]
+    /// By phone ID
     @ObservationIgnored private var links: [UUID: NearbyLink] = [:]
 
     init(
@@ -68,7 +78,9 @@ final class NearbyHostSession {
         self.advertiser = advertiser
         self.code = code
         self.gameID = gameID
-        seats = [Seat(id: UUID(), token: nil, name: hostName, isConnected: true)]
+        let phone = Phone(id: UUID(), token: nil, isConnected: true)
+        phones = [phone]
+        seats = [Seat(id: UUID(), phoneID: phone.id, name: hostName)]
 
         advertiser.onStateChange = { [weak self] in self?.serviceState = $0 }
         advertiser.onLink = { [weak self] in self?.accept($0) }
@@ -81,15 +93,23 @@ final class NearbyHostSession {
 
     // MARK: - State for the screen
 
-    /// What the host sees as a player
+    /// What the host's phone shows
     var snapshot: NearbySnapshot {
-        snapshot(for: seats[0])
+        snapshot(for: phones[0])
+    }
+
+    /// The host cannot expect fewer players than there already are
+    var playerCountRange: ClosedRange<Int> {
+        max(Constants.minPlayers, seats.count)...Constants.maxPlayers
+    }
+
+    private var openSpots: Int {
+        max(0, playerCount - seats.count)
     }
 
     var beginIssue: BeginIssue? {
-        let present = seats.filter { !$0.hasLeft }
-        if present.count < Constants.minPlayers { return .notEnoughPlayers }
-        let missing = present.filter { !$0.isConnected }.map(\.name)
+        if openSpots > 0 { return .openSpots(openSpots) }
+        let missing = seats.filter { !$0.hasLeft && !isConnected($0) }.map(\.name)
         if !missing.isEmpty { return .disconnected(missing) }
         let validation = game.gameStartValidation
         return validation == .ready ? nil : .settings(validation)
@@ -100,7 +120,7 @@ final class NearbyHostSession {
     /// Deals new cards, from the lobby or straight after a finished round
     func beginRound() {
         guard stage == .lobby || stage == .wordRevealed else { return }
-        seats.removeAll(where: \.hasLeft)
+        removeSeatsOfLeavers()
         guard beginIssue == nil else {
             backToLobby()
             return
@@ -121,8 +141,9 @@ final class NearbyHostSession {
         broadcast()
     }
 
-    func hostSawCard() {
-        markCardSeen(seatID: seats[0].id, round: round)
+    /// A player on the host's phone has looked at their card
+    func sawCard(playerID: UUID) {
+        markCardSeen(seatID: playerID, phoneID: phones[0].id, round: round)
     }
 
     /// Starts the round even though someone has not looked at their card
@@ -151,7 +172,7 @@ final class NearbyHostSession {
     }
 
     func backToLobby() {
-        seats.removeAll(where: \.hasLeft)
+        removeSeatsOfLeavers()
         for index in seats.indices {
             seats[index].hasSeenCard = false
         }
@@ -161,13 +182,30 @@ final class NearbyHostSession {
         broadcast()
     }
 
+    func setPlayerCount(_ count: Int) {
+        guard stage == .lobby else { return }
+        playerCount = min(max(count, playerCountRange.lowerBound), playerCountRange.upperBound)
+        syncPlayers()
+        broadcast()
+    }
+
+    /// Adds a player who shares the host's phone
+    func addPlayer(name: String) {
+        addPlayer(name: name, phoneID: phones[0].id)
+    }
+
+    /// Removing a phone's owner removes the phone, with everyone on it
     func removePlayer(id: UUID) {
-        guard stage == .lobby, let index = seats.firstIndex(where: { $0.id == id }), !seats[index].isHost else { return }
-        if let link = links.removeValue(forKey: id) {
-            send(.removed, over: link)
-            close(link)
+        guard stage == .lobby, let seat = seats.first(where: { $0.id == id }), seat.id != seats[0].id else { return }
+        if isPhoneOwner(seat) {
+            if let link = links.removeValue(forKey: seat.phoneID) {
+                send(.removed, over: link)
+                close(link)
+            }
+            removePhone(id: seat.phoneID)
+        } else {
+            seats.removeAll { $0.id == id }
         }
-        seats.remove(at: index)
         syncPlayers()
         broadcast()
     }
@@ -182,8 +220,8 @@ final class NearbyHostSession {
     func resumeFromBackground() {
         let oldLinks = links
         links = [:]
-        for seatID in oldLinks.keys {
-            setConnected(false, seatID: seatID)
+        for phoneID in oldLinks.keys {
+            setConnected(false, phoneID: phoneID)
         }
         oldLinks.values.forEach(close)
         advertise()
@@ -228,65 +266,97 @@ final class NearbyHostSession {
         guard code == self.code else { return reject(link, .wrongCode) }
 
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= Constants.maxPlayerNameLength else { return reject(link, .invalidName) }
+        guard isValidName(name) else { return reject(link, .invalidName) }
 
-        if let index = seats.firstIndex(where: { $0.token == token }) {
-            return takeSeat(at: index, link: link)
+        if let phone = phones.first(where: { $0.token == token }) {
+            return connect(phoneID: phone.id, over: link)
         }
-        if let index = seats.firstIndex(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
-            // The app was closed and opened again, so the phone comes back with a new token
-            guard !seats[index].isConnected else { return reject(link, .nameTaken) }
-            seats[index].token = token
-            return takeSeat(at: index, link: link)
+        if let index = seats.firstIndex(where: { isSameName($0.name, name) }) {
+            return claimSeat(at: index, token: token, link: link)
         }
         guard stage == .lobby else { return reject(link, .roundInProgress) }
         guard seats.count < Constants.maxPlayers else { return reject(link, .gameFull) }
 
-        seats.append(Seat(id: UUID(), token: token, name: name, isConnected: false))
-        takeSeat(at: seats.count - 1, link: link)
+        let phone = Phone(id: UUID(), token: token, isConnected: true)
+        phones.append(phone)
+        seats.append(Seat(id: UUID(), phoneID: phone.id, name: name))
+        // One more phone than the host expected is welcome too
+        playerCount = max(playerCount, seats.count)
         syncPlayers()
+        connect(phoneID: phone.id, over: link)
     }
 
-    private func takeSeat(at index: Int, link: NearbyLink) {
-        let seatID = seats[index].id
-        if let oldLink = links[seatID] { close(oldLink) }
-        links[seatID] = link
-        seats[index].isConnected = true
-        seats[index].hasLeft = false
+    /// A phone the host does not know asks for a name that is already in the game
+    private func claimSeat(at index: Int, token: UUID, link: NearbyLink) {
+        let seat = seats[index]
+        guard let phoneIndex = phones.firstIndex(where: { $0.id == seat.phoneID }) else { return }
+        let isConnected = phones[phoneIndex].isConnected
+
+        if isPhoneOwner(seat) {
+            // The app was closed and opened again, so the phone comes back with a new token
+            guard !isConnected else { return reject(link, .nameTaken) }
+            phones[phoneIndex].token = token
+            connect(phoneID: seat.phoneID, over: link)
+        } else {
+            // Someone who shared a phone has their own now. During a round their card is on
+            // the shared phone, so they can only take it along once that phone is gone.
+            guard stage == .lobby || !isConnected else { return reject(link, .nameTaken) }
+            let phone = Phone(id: UUID(), token: token, isConnected: true)
+            phones.append(phone)
+            seats[index].phoneID = phone.id
+            connect(phoneID: phone.id, over: link)
+        }
+    }
+
+    private func connect(phoneID: UUID, over link: NearbyLink) {
+        if let oldLink = links[phoneID] { close(oldLink) }
+        links[phoneID] = link
+        setConnected(true, phoneID: phoneID)
+        for index in seats.indices where seats[index].phoneID == phoneID {
+            seats[index].hasLeft = false
+        }
 
         link.onMessage = { [weak self] data in
             guard let message = NearbyProtocol.decode(GuestMessage.self, from: data) else { return }
-            self?.received(message, from: seatID)
+            self?.received(message, from: phoneID)
         }
         link.onStateChange = { [weak self] state in
             guard let self, state != .ready else { return }
-            self.links[seatID] = nil
-            self.setConnected(false, seatID: seatID)
+            self.links[phoneID] = nil
+            self.setConnected(false, phoneID: phoneID)
             self.broadcast()
         }
         broadcast()
     }
 
-    private func received(_ message: GuestMessage, from seatID: UUID) {
+    private func received(_ message: GuestMessage, from phoneID: UUID) {
         switch message {
         case .hello:
             break
-        case .sawCard(let round):
-            markCardSeen(seatID: seatID, round: round)
+        case .addPlayer(let name):
+            if let problem = addPlayer(name: name, phoneID: phoneID), let link = links[phoneID] {
+                send(.playerNotAdded(problem), over: link)
+            }
+        case .removePlayer(let id):
+            guard let seat = seats.first(where: { $0.id == id }), seat.phoneID == phoneID, !isPhoneOwner(seat) else { return }
+            removePlayer(id: id)
+        case .sawCard(let round, let playerID):
+            markCardSeen(seatID: playerID, phoneID: phoneID, round: round)
         case .leave:
-            playerLeft(seatID: seatID)
+            phoneLeft(phoneID: phoneID)
         }
     }
 
-    private func playerLeft(seatID: UUID) {
-        guard let index = seats.firstIndex(where: { $0.id == seatID }) else { return }
-        if let link = links.removeValue(forKey: seatID) { close(link) }
+    private func phoneLeft(phoneID: UUID) {
+        if let link = links.removeValue(forKey: phoneID) { close(link) }
         if stage == .lobby {
-            seats.remove(at: index)
+            removePhone(id: phoneID)
             syncPlayers()
         } else {
-            seats[index].isConnected = false
-            seats[index].hasLeft = true
+            setConnected(false, phoneID: phoneID)
+            for index in seats.indices where seats[index].phoneID == phoneID {
+                seats[index].hasLeft = true
+            }
         }
         startPlayingIfEveryoneIsReady()
         broadcast()
@@ -304,16 +374,64 @@ final class NearbyHostSession {
         link.close()
     }
 
-    private func setConnected(_ isConnected: Bool, seatID: UUID) {
-        guard let index = seats.firstIndex(where: { $0.id == seatID }) else { return }
-        seats[index].isConnected = isConnected
+    private func setConnected(_ isConnected: Bool, phoneID: UUID) {
+        guard let index = phones.firstIndex(where: { $0.id == phoneID }) else { return }
+        phones[index].isConnected = isConnected
+    }
+
+    private func isConnected(_ seat: Seat) -> Bool {
+        phones.first { $0.id == seat.phoneID }?.isConnected ?? false
+    }
+
+    // MARK: - Seats
+
+    /// Returns why the player could not be added, or nil
+    @discardableResult
+    private func addPlayer(name: String, phoneID: UUID) -> NearbyRejection? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard stage == .lobby else { return .roundInProgress }
+        guard isValidName(name) else { return .invalidName }
+        guard !seats.contains(where: { isSameName($0.name, name) }) else { return .nameTaken }
+        guard openSpots > 0 else { return .noOpenSpot }
+
+        seats.append(Seat(id: UUID(), phoneID: phoneID, name: name))
+        syncPlayers()
+        broadcast()
+        return nil
+    }
+
+    private func removePhone(id: UUID) {
+        seats.removeAll { $0.phoneID == id }
+        phones.removeAll { $0.id == id }
+    }
+
+    /// The next round goes on with fewer players instead of waiting for someone who left
+    private func removeSeatsOfLeavers() {
+        let leavers = seats.filter(\.hasLeft)
+        guard !leavers.isEmpty else { return }
+        for seat in leavers {
+            removePhone(id: seat.phoneID)
+        }
+        playerCount = max(Constants.minPlayers, playerCount - leavers.count)
+    }
+
+    private func isPhoneOwner(_ seat: Seat) -> Bool {
+        seats.first { $0.phoneID == seat.phoneID }?.id == seat.id
+    }
+
+    private func isValidName(_ name: String) -> Bool {
+        !name.isEmpty && name.count <= Constants.maxPlayerNameLength
+    }
+
+    private func isSameName(_ first: String, _ second: String) -> Bool {
+        first.localizedCaseInsensitiveCompare(second) == .orderedSame
     }
 
     // MARK: - Round
 
-    private func markCardSeen(seatID: UUID, round: Int) {
+    private func markCardSeen(seatID: UUID, phoneID: UUID, round: Int) {
         guard stage == .cards, round == self.round,
-              let index = seats.firstIndex(where: { $0.id == seatID }) else { return }
+              let index = seats.firstIndex(where: { $0.id == seatID && $0.phoneID == phoneID }) else { return }
         seats[index].hasSeenCard = true
         startPlayingIfEveryoneIsReady()
         broadcast()
@@ -324,19 +442,34 @@ final class NearbyHostSession {
         stage = .playing
     }
 
-    /// Keeps the shared game rules (imposter limit, dealing) on the same players as the seats
+    /// Keeps the shared game rules (imposter limit, dealing) on the same players as the seats.
+    /// Open spots count for the imposter limit; a round only starts once there are none.
     private func syncPlayers() {
         game.players = seats.map { Player(id: $0.id, name: $0.name) }
+            + (0..<openSpots).map { _ in Player(name: "") }
         game.imposterCount = min(game.imposterCount, game.maxImposters)
     }
 
     // MARK: - Snapshots
 
     private func broadcast() {
-        for seat in seats {
-            guard let link = links[seat.id] else { continue }
-            send(.snapshot(snapshot(for: seat)), over: link)
+        for phone in phones {
+            guard let link = links[phone.id] else { continue }
+            send(.snapshot(snapshot(for: phone)), over: link)
         }
+    }
+
+    private func member(for seat: Seat) -> NearbySnapshot.Member {
+        let owner = seats.first { $0.phoneID == seat.phoneID }
+        return NearbySnapshot.Member(
+            id: seat.id,
+            name: seat.name,
+            isHost: seat.id == seats[0].id,
+            phoneOwnerID: owner?.id ?? seat.id,
+            isConnected: isConnected(seat),
+            hasLeft: seat.hasLeft,
+            hasSeenCard: seat.hasSeenCard
+        )
     }
 
     private func send(_ message: HostMessage, over link: NearbyLink) {
@@ -344,34 +477,29 @@ final class NearbyHostSession {
         link.send(data)
     }
 
-    private func snapshot(for seat: Seat) -> NearbySnapshot {
+    private func snapshot(for phone: Phone) -> NearbySnapshot {
         var snapshot = NearbySnapshot(
             stage: stage,
             round: round,
-            you: seat.id,
-            members: seats.map {
-                NearbySnapshot.Member(
-                    id: $0.id,
-                    name: $0.name,
-                    isHost: $0.isHost,
-                    isConnected: $0.isConnected,
-                    hasLeft: $0.hasLeft,
-                    hasSeenCard: $0.hasSeenCard
-                )
-            },
+            yours: seats.filter { $0.phoneID == phone.id }.map(\.id),
+            members: seats.map(member(for:)),
+            openSpots: stage == .lobby ? openSpots : 0,
             imposterCount: stage == .lobby ? game.imposterCount : game.imposters.count
         )
-        guard stage != .lobby, let player = game.players.first(where: { $0.id == seat.id }) else { return snapshot }
+        guard stage != .lobby else { return snapshot }
 
         let category = game.selectedCategory.map {
             NearbySnapshot.CategoryLabel(name: $0.name, icon: $0.icon)
         }
-        snapshot.card = NearbySnapshot.Card(
-            isImposter: player.isImposter,
-            word: player.isImposter ? nil : game.selectedWord,
-            categoryName: game.shouldShowCategory(to: player) ? category?.name : nil,
-            clue: game.shouldShowClue(to: player) ? game.selectedClue : nil
-        )
+        snapshot.cards = game.players.filter { snapshot.yours.contains($0.id) }.map { player in
+            NearbySnapshot.Card(
+                playerID: player.id,
+                isImposter: player.isImposter,
+                word: player.isImposter ? nil : game.selectedWord,
+                categoryName: game.shouldShowCategory(to: player) ? category?.name : nil,
+                clue: game.shouldShowClue(to: player) ? game.selectedClue : nil
+            )
+        }
         guard stage != .cards else { return snapshot }
 
         snapshot.startingPlayerName = game.startingPlayer?.name

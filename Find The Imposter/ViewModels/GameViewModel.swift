@@ -96,7 +96,7 @@ class GameViewModel {
 
     // MARK: - Nearby Play
 
-    /// Set while players use their own phones instead of passing this one
+    /// Set while the game runs over several phones
     private(set) var nearbyGame: NearbyGame?
     /// This player's name for nearby games; kept in memory only
     var nearbyPlayerName: String = ""

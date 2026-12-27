@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Moves between the steps of a game where each player uses their own phone
+/// Moves between the steps of a game over several phones
 struct NearbyGameView: View {
     @Environment(GameViewModel.self) private var viewModel
     @Environment(\.scenePhase) private var scenePhase
@@ -96,10 +96,10 @@ struct NearbyGameView: View {
     private func stageView(_ snapshot: NearbySnapshot) -> some View {
         switch snapshot.stage {
         case .lobby:
-            NearbyLobbyView(snapshot: snapshot, host: nearbyGame.host)
+            NearbyLobbyView(snapshot: snapshot, nearbyGame: nearbyGame)
         case .cards:
-            NearbyCardView(snapshot: snapshot, host: nearbyGame.host) {
-                nearbyGame.sawCard()
+            NearbyCardView(snapshot: snapshot, host: nearbyGame.host) { playerID in
+                nearbyGame.sawCard(playerID: playerID)
             }
             .id(snapshot.round)
         case .playing:

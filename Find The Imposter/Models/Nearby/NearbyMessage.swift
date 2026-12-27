@@ -10,7 +10,11 @@ enum GuestMessage: Codable, Equatable {
     /// `token` is a random secret that lets the same phone take its seat back after a dropped connection
     /// Never remove or rename a field here: a host has to read `hello` to see that the version differs
     case hello(version: Int, code: String, token: UUID, name: String)
-    case sawCard(round: Int)
+    /// Adds a player who shares this phone
+    case addPlayer(name: String)
+    /// Takes a player off this phone again
+    case removePlayer(id: UUID)
+    case sawCard(round: Int, playerID: UUID)
     case leave
 }
 
@@ -18,17 +22,20 @@ enum GuestMessage: Codable, Equatable {
 enum HostMessage: Codable, Equatable {
     case snapshot(NearbySnapshot)
     case rejected(NearbyRejection)
+    /// The phone stays in the game, but the player it wanted to add does not fit
+    case playerNotAdded(NearbyRejection)
     case removed
     case gameClosed
 }
 
-/// Why the host turned a phone away
+/// Why the host turned a phone or a player away
 enum NearbyRejection: String, Codable, Equatable {
     case differentVersion
     case wrongCode
     case invalidName
     case nameTaken
     case gameFull
+    case noOpenSpot
     case roundInProgress
 
     var message: String {
@@ -43,6 +50,8 @@ enum NearbyRejection: String, Codable, Equatable {
             return "Another player already has that name"
         case .gameFull:
             return "This game already has \(Constants.maxPlayers) players"
+        case .noOpenSpot:
+            return "That spot is already taken"
         case .roundInProgress:
             return "A round is being played. Ask the host to go back to the lobby, then join."
         }

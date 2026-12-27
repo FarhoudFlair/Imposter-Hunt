@@ -9,10 +9,10 @@
 Party word game for friends
 
 ## Promotional Text (170 characters max)
-Hunt the imposters with a secret word. Pass one phone around or play on your own phones, then spot who is bluffing. No accounts or internet required.
+Hunt the imposters with a secret word. Pass one phone, use your own, or mix both, then spot who is bluffing. No accounts or internet required.
 
 ## Description (4000 characters max)
-Imposter Hunt is a fast, fun party game for 3-12 players. Pass a single iPhone around, or let every player use their own.
+Imposter Hunt is a fast, fun party game for 3-12 players. Pass a single iPhone around, let players use their own, or mix the two in one game.
 
 Choose one or more imposters. Everyone else knows the secret word and must spot who is bluffing. After roles are revealed privately, the group debates and votes. Three hint modes, custom words, and 23 themed categories keep every round fresh.
 
@@ -24,7 +24,8 @@ How to play
 - Reveal the imposters, then the word
 
 Features
-- Play on one shared iPhone or on everyone's own iPhone, with no internet needed
+- Play on one shared iPhone, on everyone's own iPhone, or a mix, with no internet needed
+- Someone without an iPhone? Any player can add them to their phone and pass it over
 - 23 categories with 2,070 curated, family-safe words
 - Add your own custom words (local only)
 - Three imposter hint modes including "only the starting player"
@@ -50,7 +51,7 @@ imposter,party,word,game,secret,guess,pass phone,friends,local,offline
 Public-figure names appear exclusively as static text clue targets in the three added people categories. The app contains no images, logos, biographies, quotations, political figures, endorsement wording, likenesses, or runtime third-party content or API calls. All entries are pre-curated, bundled, and offline.
 
 ## Review Notes
-This is an offline multiplayer party game with two ways to play. In "Start Game", players add names on one iPhone and pass it around so each person can privately reveal their role (word holder or imposter); no connection is used. In "Play on Your Own Phones", one iPhone hosts and nearby iPhones join with a 4-digit code. The phones find each other with Bonjour (_imposterhunt._tcp) and exchange player names and cards directly over the local network, which is why the app asks for Local Network access. A round needs at least 3 iPhones. There is no server, login or account, and the developer receives no data. All word selection uses the bundled static WordData.json plus optional UserDefaults-stored custom words created on the device. The app supports full accessibility (VoiceOver, Switch Control, larger text) and honors Reduce Motion. Back-to-Settings cancellation clears secret state safely. Background/foreground applies an opaque privacy shield over secret screens.
+This is an offline multiplayer party game with two ways to play. In "Start Game", players add names on one iPhone and pass it around so each person can privately reveal their role (word holder or imposter); no connection is used. In "Play on Your Own Phones", one iPhone hosts and nearby iPhones join with a 4-digit code. The phones find each other with Bonjour (_imposterhunt._tcp) and exchange player names and cards directly over the local network, which is why the app asks for Local Network access. A round needs at least 3 players. Any phone can add players who share it by tapping an open spot in the lobby, so this mode can be tried with a single iPhone: host a game, then add two players. There is no server, login or account, and the developer receives no data. All word selection uses the bundled static WordData.json plus optional UserDefaults-stored custom words created on the device. The app supports full accessibility (VoiceOver, Switch Control, larger text) and honors Reduce Motion. Back-to-Settings cancellation clears secret state safely. Background/foreground applies an opaque privacy shield over secret screens.
 
 ## Owner-Controlled Fields
 - Privacy Policy URL: (owner to set in App Store Connect)

@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// A game where each player uses their own phone, on this phone as host or as guest
+/// A game over several phones, on this phone as host or as guest
 @Observable
 final class NearbyGame {
     /// Set on the phone that hosts
@@ -51,9 +51,20 @@ final class NearbyGame {
         guest = NearbyGuestSession(name: name, browser: makeBrowser())
     }
 
-    func sawCard() {
-        host?.hostSawCard()
-        guest?.sawCard()
+    /// A player who shares this phone takes an open spot
+    func addPlayer(name: String) {
+        host?.addPlayer(name: name)
+        guest?.addPlayer(name: name)
+    }
+
+    func removePlayer(id: UUID) {
+        host?.removePlayer(id: id)
+        guest?.removePlayer(id: id)
+    }
+
+    func sawCard(playerID: UUID) {
+        host?.sawCard(playerID: playerID)
+        guest?.sawCard(playerID: playerID)
     }
 
     /// Leaves the game, or ends it for everyone when this phone hosts

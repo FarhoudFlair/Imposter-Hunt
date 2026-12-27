@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The debate: who starts, and another look at your own card
+/// The debate: who starts, and another look at the cards on this phone
 struct NearbyPlayingView: View {
     let snapshot: NearbySnapshot
     /// Set on the host's phone
@@ -19,7 +19,7 @@ struct NearbyPlayingView: View {
             categoryName: snapshot.publicCategory?.name,
             categoryIcon: snapshot.publicCategory?.icon
         ) {
-            SecondaryButton("Check My Card", icon: "eye.fill") {
+            SecondaryButton(snapshot.isPhoneShared ? "Check a Card" : "Check My Card", icon: "eye.fill") {
                 isShowingCard = true
             }
             .accessibilityIdentifier("nearby-check-card")
@@ -32,21 +32,25 @@ struct NearbyPlayingView: View {
             }
         }
         .sheet(isPresented: $isShowingCard) {
-            if let card = snapshot.card {
-                NearbyCardSheet(card: card)
-            }
+            NearbyCardSheet(snapshot: snapshot)
         }
     }
 }
 
-/// Opens face down, so nobody next to the player sees the card by accident
+/// Asks whose card it is on a shared phone. The card opens face down, so nobody next to
+/// the player sees it by accident.
 private struct NearbyCardSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    let card: NearbySnapshot.Card
+    let snapshot: NearbySnapshot
 
+    @State private var chosenID: UUID?
     @State private var isFlipped = false
+
+    private var playerID: UUID? {
+        snapshot.isPhoneShared ? chosenID : snapshot.yours.first
+    }
 
     var body: some View {
         ZStack {
@@ -54,16 +58,24 @@ private struct NearbyCardSheet: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                NearbyFlippableCard(card: card, isFlipped: $isFlipped)
+                if let playerID, let card = snapshot.card(for: playerID) {
+                    if snapshot.isPhoneShared {
+                        sheetTitle("\(snapshot.member(playerID)?.name ?? "")'s Card")
+                    }
+                    NearbyFlippableCard(card: card, isFlipped: $isFlipped)
+                } else {
+                    sheetTitle("Whose Card?")
+                    playerList
+                }
 
                 VStack(spacing: 12) {
-                    if !isFlipped {
+                    if playerID != nil, !isFlipped {
                         PrimaryButton("Reveal Role", icon: "eye.fill") {
                             isFlipped = true
                         }
                         .accessibilityIdentifier("nearby-reveal-role")
                     }
-                    SecondaryButton("Hide Card", icon: "eye.slash.fill") {
+                    SecondaryButton(playerID == nil ? "Close" : "Hide Card", icon: playerID == nil ? "xmark" : "eye.slash.fill") {
                         dismiss()
                     }
                     .accessibilityIdentifier("nearby-hide-card")
@@ -79,6 +91,31 @@ private struct NearbyCardSheet: View {
                     .ignoresSafeArea()
             }
         }
+    }
+
+    private func sheetTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.title2)
+            .fontWeight(.bold)
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .padding(.top, 28)
+            .padding(.horizontal, Constants.largePadding)
+    }
+
+    private var playerList: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                ForEach(snapshot.ownMembers) { member in
+                    SecondaryButton(member.name, icon: "person.fill") {
+                        chosenID = member.id
+                    }
+                    .accessibilityIdentifier("nearby-card-of-\(member.name)")
+                }
+            }
+            .padding(Constants.largePadding)
+        }
+        .scrollIndicators(.hidden)
     }
 }
 
