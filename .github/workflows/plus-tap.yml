@@ -1,7 +1,7 @@
 name: Plus button taps (temporary)
 on:
   pull_request:
-    paths: [".github/workflows/plus-tap.yml"]
+    paths: [".github/workflows/plus-tap.yml", ".github/plus/**"]
 permissions:
   contents: read
 concurrency:
@@ -10,39 +10,25 @@ concurrency:
 jobs:
   repeat:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        variant: [main, branch, big-target, bounce-style]
+        variant: [as-is, no-transition, no-background, no-picker]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - name: Prepare
         run: |
-          if [ "${{ matrix.variant }}" = main ]; then git checkout -q origin/main; else
-            git checkout -q origin/main -- "Find The ImposterUITests/ImposterHuntUITests.swift"; fi
-          python3 - "${{ matrix.variant }}" <<'PY'
-          import sys
-          p = "Find The Imposter/Views/GameSetup/GameSettingsView.swift"
-          s = open(p).read()
-          anchor = '            .disabled(count >= range.upperBound)\n'
-          assert s.count(anchor) == 1
-          if sys.argv[1] == "big-target":
-              a = '                    .foregroundStyle(count < range.upperBound ? .purple : .gray)\n'
-              assert s.count(a) == 1
-              s = s.replace(a, a + '                    .frame(width: 44, height: 44)\n                    .contentShape(Rectangle())\n')
-          if sys.argv[1] == "bounce-style":
-              s = s.replace(anchor, '            .buttonStyle(.bounce)\n' + anchor)
-          open(p, "w").write(s)
-          PY
-          git diff HEAD --stat
+          cp .github/plus/TapLog.swift "Find The Imposter/"
+          cp .github/plus/PlusTapUITests.swift "Find The ImposterUITests/"
+          python3 .github/plus/patch.py "${{ matrix.variant }}"
+          git diff --stat
       - name: Repeat
         run: |
           xcodebuild test -project "Find The Imposter.xcodeproj" -scheme "Find The Imposter" \
             -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath "$RUNNER_TEMP/dd" \
             -parallel-testing-enabled NO -test-iterations 12 \
-            -only-testing:"Find The ImposterUITests/ImposterHuntUITests/testNamesAsWeGoAsksEachPlayerForAUniqueName" \
+            -only-testing:"Find The ImposterUITests/PlusTapUITests" \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/test.log" 2>&1 || true
-          grep -E "error:|Test Case .*(passed|failed)|\*\* " "$RUNNER_TEMP/test.log"
+          grep -E "error:|TAPS|\*\* " "$RUNNER_TEMP/test.log"
+          echo "=== LOG"; cut -c1-330 /tmp/taplog.txt | head -900
