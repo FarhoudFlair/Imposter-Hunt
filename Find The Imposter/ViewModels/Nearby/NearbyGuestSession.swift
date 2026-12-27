@@ -68,7 +68,7 @@ final class NearbyGuestSession {
         self.code = code
         notice = nil
 
-        guard let link = browser.makeLink(to: gameID, code: code) else {
+        guard let link = browser.makeLink(to: gameID) else {
             notice = "That game is no longer nearby."
             return
         }
@@ -148,18 +148,14 @@ final class NearbyGuestSession {
 
     private func linkChanged(_ state: NearbyLinkState) {
         if state == .ready {
-            send(.hello(version: NearbyProtocol.version, token: token, name: name))
+            send(.hello(version: NearbyProtocol.version, code: code, token: token, name: name))
             return
         }
 
         closeLink()
         switch status {
         case .connecting:
-            returnToBrowsing(
-                notice: state == .wrongCode
-                    ? "That code doesn't match. Check the code on the host's phone."
-                    : "Couldn't connect to that game. Try again."
-            )
+            returnToBrowsing(notice: "Couldn't connect to that game. Try again.")
         case .joined:
             startReconnecting()
         case .reconnecting:
@@ -215,7 +211,7 @@ final class NearbyGuestSession {
 
     private func reconnect() {
         guard status == .reconnecting else { return }
-        guard let link = browser.makeLink(to: gameID, code: code) else {
+        guard let link = browser.makeLink(to: gameID) else {
             // gamesChanged continues once the host is visible again
             return
         }

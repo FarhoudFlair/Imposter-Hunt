@@ -8,15 +8,6 @@ concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  probe:
-    runs-on: macos-26
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          bash .github/e2e/prepare.sh
-          swift build --package-path .github/e2e 2>&1 | tail -5
-          sudo .github/e2e/.build/debug/Bot probe 2>&1 | grep -v boringssl
   e2e:
     runs-on: macos-26
     timeout-minutes: 45

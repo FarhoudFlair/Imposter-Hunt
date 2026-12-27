@@ -7,12 +7,10 @@ import Foundation
 
 enum NearbyLinkState: Equatable {
     case ready
-    /// The two phones typed different game codes
-    case wrongCode
     case closed
 }
 
-/// An encrypted two-way connection between the host and one phone.
+/// A two-way connection between the host and one phone.
 /// Callbacks arrive on the main queue.
 protocol NearbyLink: AnyObject {
     var onStateChange: ((NearbyLinkState) -> Void)? { get set }
@@ -34,9 +32,9 @@ enum NearbyServiceState: Equatable {
 /// Makes a hosted game visible to nearby phones and accepts their connections
 protocol NearbyAdvertiser: AnyObject {
     var onStateChange: ((NearbyServiceState) -> Void)? { get set }
-    /// Called with each new connection once it is encrypted with the right code
+    /// Called with each new connection once it is ready
     var onLink: ((NearbyLink) -> Void)? { get set }
-    func start(game: NearbyGameListing, code: String)
+    func start(game: NearbyGameListing)
     func stop()
 }
 
@@ -47,7 +45,7 @@ protocol NearbyBrowser: AnyObject {
     func start()
     func stop()
     /// Nil when the game is no longer visible
-    func makeLink(to gameID: String, code: String) -> NearbyLink?
+    func makeLink(to gameID: String) -> NearbyLink?
 }
 
 /// A game as other phones see it before joining

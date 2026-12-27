@@ -205,7 +205,7 @@ final class NearbyHostSession {
     // MARK: - Connections
 
     private func advertise() {
-        advertiser.start(game: NearbyGameListing(id: gameID, hostName: seats[0].name), code: code)
+        advertiser.start(game: NearbyGameListing(id: gameID, hostName: seats[0].name))
     }
 
     private func accept(_ link: NearbyLink) {
@@ -213,18 +213,19 @@ final class NearbyHostSession {
         newLinks[linkID] = link
         link.onMessage = { [weak self, weak link] data in
             guard let self, let link,
-                  case .hello(let version, let token, let name)? = NearbyProtocol.decode(GuestMessage.self, from: data)
+                  case .hello(let version, let code, let token, let name)? = NearbyProtocol.decode(GuestMessage.self, from: data)
             else { return }
             self.newLinks[linkID] = nil
-            self.welcome(link, version: version, token: token, name: name)
+            self.welcome(link, version: version, code: code, token: token, name: name)
         }
         link.onStateChange = { [weak self] state in
             if state != .ready { self?.newLinks[linkID] = nil }
         }
     }
 
-    private func welcome(_ link: NearbyLink, version: Int, token: UUID, name: String) {
+    private func welcome(_ link: NearbyLink, version: Int, code: String, token: UUID, name: String) {
         guard version == NearbyProtocol.version else { return reject(link, .differentVersion) }
+        guard code == self.code else { return reject(link, .wrongCode) }
 
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= Constants.maxPlayerNameLength else { return reject(link, .invalidName) }

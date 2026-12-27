@@ -48,7 +48,7 @@ final class FakeLink: NearbyLink {
 
 /// Stands in for the local network: one advertised game that any browser can see
 final class FakeNearbyNetwork {
-    var advertised: (game: NearbyGameListing, code: String)?
+    var advertised: NearbyGameListing?
     fileprivate var onLink: ((NearbyLink) -> Void)?
     fileprivate var browsers: [FakeBrowser] = []
     fileprivate var pairs: [(guest: FakeLink, host: FakeLink)] = []
@@ -84,8 +84,8 @@ final class FakeAdvertiser: NearbyAdvertiser {
 
     init(network: FakeNearbyNetwork) { self.network = network }
 
-    func start(game: NearbyGameListing, code: String) {
-        network.advertised = (game, code)
+    func start(game: NearbyGameListing) {
+        network.advertised = game
         network.onLink = { [weak self] in self?.onLink?($0) }
         onStateChange?(.ready)
         network.changed()
@@ -116,19 +116,15 @@ final class FakeBrowser: NearbyBrowser {
 
     func update() {
         guard isRunning else { return }
-        onGamesChange?(network.advertised.map { [$0.game] } ?? [])
+        onGamesChange?(network.advertised.map { [$0] } ?? [])
     }
 
-    func makeLink(to gameID: String, code: String) -> NearbyLink? {
-        guard isRunning, let advertised = network.advertised, advertised.game.id == gameID else { return nil }
+    func makeLink(to gameID: String) -> NearbyLink? {
+        guard isRunning, network.advertised?.id == gameID else { return nil }
         let (guest, host) = FakeLink.makePair()
         network.pairs.append((guest, host))
         guest.onStart = { [weak network, weak guest] in
             guard let network, let guest else { return }
-            guard advertised.code == code else {
-                guest.onStateChange?(.wrongCode)
-                return
-            }
             network.onLink?(host)
             guest.onStateChange?(.ready)
         }

@@ -8,7 +8,7 @@ import Foundation
 /// Sent from a joining phone to the host
 enum GuestMessage: Codable, Equatable {
     /// `token` is a random secret that lets the same phone take its seat back after a dropped connection
-    case hello(version: Int, token: UUID, name: String)
+    case hello(version: Int, code: String, token: UUID, name: String)
     case sawCard(round: Int)
     case leave
 }
@@ -24,6 +24,7 @@ enum HostMessage: Codable, Equatable {
 /// Why the host turned a phone away
 enum NearbyRejection: String, Codable, Equatable {
     case differentVersion
+    case wrongCode
     case invalidName
     case nameTaken
     case gameFull
@@ -33,6 +34,8 @@ enum NearbyRejection: String, Codable, Equatable {
         switch self {
         case .differentVersion:
             return "Both phones need the same version of Imposter Hunt. Update the app and try again."
+        case .wrongCode:
+            return "That code doesn't match. Check the code on the host's phone."
         case .invalidName:
             return "Enter a name of \(Constants.maxPlayerNameLength) characters or fewer"
         case .nameTaken:

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Find_The_Imposter
 
-/// Plays over the real Bonjour discovery and encrypted connections, within one process
+/// Plays over the real Bonjour discovery and connections, within one process
 final class NearbyConnectionTests: XCTestCase {
     private var host: NearbyHostSession!
     private var guests: [NearbyGuestSession] = []
@@ -51,7 +51,7 @@ final class NearbyConnectionTests: XCTestCase {
 
         join(guest, code: "1111")
         wait("the wrong code is reported") { guest.status == .browsing }
-        XCTAssertEqual(guest.notice, "That code doesn't match. Check the code on the host's phone.")
+        XCTAssertEqual(guest.notice, NearbyRejection.wrongCode.message)
         XCTAssertEqual(host.snapshot.members.count, 1)
 
         join(guest, code: "4821")

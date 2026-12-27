@@ -20,11 +20,13 @@ enum NearbyNetwork {
     fileprivate static let maxHostNameBytes = 200
     fileprivate static let retryDelay: TimeInterval = 1
 
-    /// TLS with a key made from the game code: a phone with another code cannot connect
-    static func parameters(code: String) -> NWParameters {
+    /// TLS with a key made from the game's public ID, so names and words do not cross the
+    /// network as plain text. It does not keep anyone out: the host checks the game code in
+    /// `hello`. With the code as the key, a wrong code never failed, it only kept "preparing".
+    static func parameters(gameID: String) -> NWParameters {
         let tls = NWProtocolTLS.Options()
         let identity = Data("ImposterHunt".utf8)
-        let key = HMAC<SHA256>.authenticationCode(for: identity, using: SymmetricKey(data: Data(code.utf8)))
+        let key = HMAC<SHA256>.authenticationCode(for: identity, using: SymmetricKey(data: Data(gameID.utf8)))
         sec_protocol_options_add_pre_shared_key(
             tls.securityProtocolOptions,
             dispatchData(Data(key)),
@@ -122,18 +124,10 @@ final class BonjourLink: NearbyLink {
             isReady = true
             onStateChange?(.ready)
             receive()
-        case .waiting(let error):
-            // Other waiting errors mean the host is not reachable yet, and the connection keeps trying
-            if case .tls = error { finish(.wrongCode) }
-        case .failed(let error):
-            if case .tls = error, !isReady {
-                finish(.wrongCode)
-            } else {
-                finish(.closed)
-            }
-        case .cancelled:
+        case .failed, .cancelled:
             finish(.closed)
-        case .setup, .preparing:
+        case .setup, .preparing, .waiting:
+            // While waiting, the connection keeps trying; the session decides when to give up
             break
         @unknown default:
             break
@@ -186,11 +180,11 @@ final class BonjourAdvertiser: NearbyAdvertiser {
         listener?.cancel()
     }
 
-    func start(game: NearbyGameListing, code: String) {
+    func start(game: NearbyGameListing) {
         stop()
         onStateChange?(.starting)
 
-        guard let listener = try? NWListener(using: NearbyNetwork.parameters(code: code)) else {
+        guard let listener = try? NWListener(using: NearbyNetwork.parameters(gameID: game.id)) else {
             onStateChange?(.failed)
             return
         }
@@ -212,7 +206,7 @@ final class BonjourAdvertiser: NearbyAdvertiser {
                 self.onStateChange?(isDenied ? .permissionDenied : .failed)
                 DispatchQueue.main.asyncAfter(deadline: .now() + NearbyNetwork.retryDelay) { [weak self] in
                     guard let self, self.listener === listener else { return }
-                    self.start(game: game, code: code)
+                    self.start(game: game)
                 }
             case .setup, .cancelled:
                 break
@@ -314,9 +308,9 @@ final class BonjourBrowser: NearbyBrowser {
         endpoints = [:]
     }
 
-    func makeLink(to gameID: String, code: String) -> NearbyLink? {
+    func makeLink(to gameID: String) -> NearbyLink? {
         guard let endpoint = endpoints[gameID] else { return nil }
-        return BonjourLink(connection: NWConnection(to: endpoint, using: NearbyNetwork.parameters(code: code)))
+        return BonjourLink(connection: NWConnection(to: endpoint, using: NearbyNetwork.parameters(gameID: gameID)))
     }
 
     private func resultsChanged(_ results: Set<NWBrowser.Result>) {

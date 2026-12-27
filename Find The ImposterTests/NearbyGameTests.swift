@@ -40,7 +40,7 @@ final class NearbyGameTests: XCTestCase {
 
         guest.join(listing, code: "0000")
         XCTAssertEqual(guest.status, .browsing)
-        XCTAssertNotNil(guest.notice)
+        XCTAssertEqual(guest.notice, NearbyRejection.wrongCode.message)
         XCTAssertEqual(guest.games, [listing])
         XCTAssertEqual(host.snapshot.members.count, 1)
 
@@ -58,10 +58,11 @@ final class NearbyGameTests: XCTestCase {
         XCTAssertEqual(host.snapshot.members.count, 1)
     }
 
-    func testTheHostChecksNamesAndVersionsItself() {
+    func testTheHostChecksCodesNamesAndVersionsItself() {
         let host = makeHost()
         let tooLong = String(repeating: "a", count: Constants.maxPlayerNameLength + 1)
 
+        XCTAssertEqual(hello(name: "Blair", code: ""), .rejected(.wrongCode))
         XCTAssertEqual(hello(name: "  "), .rejected(.invalidName))
         XCTAssertEqual(hello(name: tooLong), .rejected(.invalidName))
         XCTAssertEqual(hello(name: "Blair", version: NearbyProtocol.version + 1), .rejected(.differentVersion))
@@ -404,11 +405,11 @@ final class NearbyGameTests: XCTestCase {
     }
 
     /// Says hello over a bare connection and returns the host's answer
-    private func hello(name: String, version: Int = NearbyProtocol.version) -> HostMessage? {
+    private func hello(name: String, code: String = "4821", version: Int = NearbyProtocol.version) -> HostMessage? {
         let link = network.connect()
         var answer: HostMessage?
         link.onMessage = { answer = NearbyProtocol.decode(HostMessage.self, from: $0) }
-        if let data = NearbyProtocol.encode(GuestMessage.hello(version: version, token: UUID(), name: name)) {
+        if let data = NearbyProtocol.encode(GuestMessage.hello(version: version, code: code, token: UUID(), name: name)) {
             link.send(data)
         }
         return answer
