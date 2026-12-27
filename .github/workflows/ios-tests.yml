@@ -40,7 +40,6 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/results.xcresult" \
             -parallel-testing-enabled NO \
-            -skip-testing:"Find The ImposterUITests/OwnPhonesE2ETests" \
             CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee "$RUNNER_TEMP/test.log" \
             | grep -E "error:|warning: .*swift|Test Case .*(passed|failed)|Executed|\*\* " || true

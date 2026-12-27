@@ -8,6 +8,7 @@ import Foundation
 /// Sent from a joining phone to the host
 enum GuestMessage: Codable, Equatable {
     /// `token` is a random secret that lets the same phone take its seat back after a dropped connection
+    /// Never remove or rename a field here: a host has to read `hello` to see that the version differs
     case hello(version: Int, code: String, token: UUID, name: String)
     case sawCard(round: Int)
     case leave
