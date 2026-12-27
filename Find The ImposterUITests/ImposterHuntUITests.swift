@@ -20,6 +20,18 @@ final class ImposterHuntUITests: XCTestCase {
         return app
     }
 
+    /// Taps an element once its screen has finished sliding in. A tap during the
+    /// slide lands beside the element and does nothing.
+    private func tapOnceStill(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        var lastFrame = CGRect.null
+        for _ in 0..<20 where element.frame != lastFrame {
+            lastFrame = element.frame
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        element.tap()
+    }
+
     private func enterPlayersAndReachGameSettings(in app: XCUIApplication) {
         app.buttons["home-start-game"].tap()
 
@@ -84,7 +96,7 @@ final class ImposterHuntUITests: XCTestCase {
         let app = launchApp(enterNamesWhilePassing: true)
         app.buttons["home-start-game"].tap()
 
-        app.buttons["Increase player count"].tap()
+        tapOnceStill(app.buttons["Increase player count"])
         XCTAssertTrue(app.staticTexts["4 players"].waitForExistence(timeout: 5))
         app.buttons["player-setup-next"].tap()
         beginRoleReveal(in: app)

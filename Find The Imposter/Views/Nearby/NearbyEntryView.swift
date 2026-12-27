@@ -22,7 +22,7 @@ struct NearbyEntryView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 8) {
-                        Text("Play on Own Phones")
+                        Text("Play on Your Own Phones")
                             .font(.title)
                             .fontWeight(.bold)
                             .foregroundStyle(.white)

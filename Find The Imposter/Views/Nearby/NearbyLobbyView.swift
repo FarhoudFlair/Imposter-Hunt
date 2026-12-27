@@ -66,7 +66,7 @@ struct NearbyLobbyView: View {
                 .accessibilityLabel(host.code.map(String.init).joined(separator: " "))
                 .accessibilityIdentifier("nearby-host-code")
 
-            Text("On the other phones, tap Play on Own Phones, then Join a Game")
+            Text("On the other phones, tap Play on Your Own Phones, then Join a Game")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.6))
                 .multilineTextAlignment(.center)

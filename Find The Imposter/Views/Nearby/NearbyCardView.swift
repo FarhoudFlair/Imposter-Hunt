@@ -32,10 +32,11 @@ struct NearbyCardView: View {
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.top, 4)
 
-            if let card = snapshot.card {
+            if snapshot.hasSeenOwnCard {
+                // The card comes back with Check My Card once the debate starts
+                readinessList
+            } else if let card = snapshot.card {
                 NearbyFlippableCard(card: card, isFlipped: $isFlipped)
-                    // The card comes back with Check My Card once the debate starts
-                    .allowsHitTesting(!snapshot.hasSeenOwnCard)
             }
 
             VStack(spacing: 12) {
@@ -46,14 +47,43 @@ struct NearbyCardView: View {
         }
     }
 
+    private var readinessList: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                ForEach(presentMembers) { member in
+                    HStack(spacing: 12) {
+                        Image(systemName: member.hasSeenCard ? "checkmark.circle.fill" : "hourglass")
+                            .foregroundStyle(member.hasSeenCard ? .green : .white.opacity(0.5))
+                            .frame(width: 28)
+                        Text(member.name)
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        Spacer()
+                        if !member.isConnected {
+                            Text("Reconnecting")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: Constants.cornerRadius)
+                            .fill(Color.elevatedBackground)
+                    )
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(member.hasSeenCard ? "Ready" : "Still looking")
+                }
+            }
+            .padding(.horizontal, Constants.largePadding)
+            .padding(.vertical, 20)
+        }
+        .scrollIndicators(.hidden)
+    }
+
     @ViewBuilder
     private var controls: some View {
         if snapshot.hasSeenOwnCard {
-            Text("Still looking: \(snapshot.playersStillLooking.map(\.name).formatted())")
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.7))
-                .multilineTextAlignment(.center)
-
             if let host {
                 SecondaryButton("Start Without Waiting", icon: "forward.fill") {
                     host.startPlaying()

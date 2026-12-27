@@ -62,7 +62,7 @@ Home → Player Setup (3-12 names) → Game Settings → Role Reveal (pass phone
 - Role cards look identical for both roles (same color, border, and glow); only the text and icon differ, so the role can't be read from across the table.
 
 ### Playing on Own Phones (nearby games)
-Home → "Play on Own Phones" → host or join → lobby → cards → debate → reveals. `gamePhase` stays `.nearby`; `GameViewModel.nearbyGame` holds the steps.
+Home → "Play on Your Own Phones" → host or join → lobby → cards → debate → reveals. `gamePhase` stays `.nearby`; `GameViewModel.nearbyGame` holds the steps.
 - **The host's phone runs the game.** `NearbyHostSession` keeps the seats and deals with the same `GameViewModel` rules (`assignRoles`, `shouldShowCategory`, `shouldShowClue`, `maxImposters`). Do not copy those rules.
 - **Each phone gets its own `NearbySnapshot`** after every change and draws only from that. A snapshot must never hold something its player may not know: an imposter's has no word before the reveal (`testNothingSentToAnImposterHoldsTheWordBeforeTheReveal`).
 - `NearbyGuestSession` finds, joins and follows a game, and takes its seat back after a dropped connection. The seat belongs to a random token sent in `hello`.
