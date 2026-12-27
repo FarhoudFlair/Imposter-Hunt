@@ -1,0 +1,47 @@
+name: Own phones end to end (temporary)
+on:
+  pull_request:
+    paths: [".github/e2e/**", "Find The Imposter/**", "Find The ImposterUITests/**", ".github/workflows/e2e.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  e2e:
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [Host, Guest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the bots
+        run: |
+          mkdir -p /tmp/e2e
+          bash .github/e2e/prepare.sh
+          swift build --package-path .github/e2e 2>&1 | tail -40
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project "Find The Imposter.xcodeproj" -scheme "Find The Imposter" \
+            -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee /tmp/e2e/build.log | grep -E "error:|warning:|\*\* " | sort -u
+      - name: Play
+        run: |
+          set -o pipefail
+          MODE=guest; [ "${{ matrix.side }}" = Guest ] && MODE=host
+          sudo .github/e2e/.build/debug/Bot $MODE > /tmp/e2e/bot.log 2>&1 &
+          xcodebuild test-without-building -project "Find The Imposter.xcodeproj" -scheme "Find The Imposter" \
+            -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO \
+            -only-testing:"Find The ImposterUITests/OwnPhonesE2ETests/test${{ matrix.side }}FullGame" 2>&1 | tee /tmp/e2e/test.log | grep -E "error|passed|failed|\*\* "
+      - name: Bot log
+        if: always()
+        run: cat /tmp/e2e/bot.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-${{ matrix.side }}
+          path: /tmp/e2e
+          retention-days: 2
