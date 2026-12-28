@@ -34,7 +34,7 @@ struct NearbyLobbyView: View {
                             .multilineTextAlignment(.center)
                     }
 
-                    if let notice = nearbyGame.guest?.notice {
+                    if let notice = nearbyGame.notice {
                         WarningLabel(text: notice)
                     }
 
@@ -227,7 +227,7 @@ struct NearbyLobbyView: View {
 
     private var openSpotRow: some View {
         Button {
-            nearbyGame.guest?.clearNotice()
+            nearbyGame.clearNotice()
             isAddingPlayer = true
         } label: {
             HStack(spacing: 12) {

@@ -285,6 +285,8 @@ final class BonjourBrowser: NearbyBrowser {
             case .failed(let error):
                 let isDenied = NearbyNetwork.isPermissionDenied(error)
                 self.onStateChange?(isDenied ? .permissionDenied : .failed)
+                // The next browser says nothing when it finds no games
+                self.resultsChanged([])
                 DispatchQueue.main.asyncAfter(deadline: .now() + NearbyNetwork.retryDelay) { [weak self] in
                     guard let self, self.browser === browser else { return }
                     self.start()

@@ -43,6 +43,8 @@ final class NearbyGuestSession {
     /// The players on this phone who have looked at their card in `seenRound`
     @ObservationIgnored private var seenPlayers: Set<UUID> = []
     @ObservationIgnored private var seenRound: Int?
+    /// Players this phone added that the host has not confirmed yet
+    @ObservationIgnored private var playersToAdd: [String] = []
     /// Goes up with each connection attempt, so that an old timer does nothing
     @ObservationIgnored private var attempt = 0
 
@@ -86,13 +88,20 @@ final class NearbyGuestSession {
         notice = nil
     }
 
-    /// Asks the host for an open spot for someone who shares this phone
+    /// Asks the host for an open spot for someone who shares this phone. While the phone is
+    /// reconnecting, the host hears about it afterwards.
     func addPlayer(name: String) {
         notice = nil
+        playersToAdd.append(name.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard status == .joined else { return }
         send(.addPlayer(name: name))
     }
 
     func removePlayer(id: UUID) {
+        guard status == .joined else {
+            notice = "Reconnecting to the host. Try again in a moment."
+            return
+        }
         send(.removePlayer(id: id))
     }
 
@@ -126,9 +135,12 @@ final class NearbyGuestSession {
     func resumeFromBackground() {
         switch status {
         case .browsing:
+            // Games may have ended meanwhile, and a browser that finds nothing does not say so
+            games = []
             browser.start()
         case .connecting:
             returnToBrowsing(notice: nil)
+            games = []
             browser.start()
         case .joined, .reconnecting:
             startReconnecting()
@@ -163,7 +175,7 @@ final class NearbyGuestSession {
 
     private func linkChanged(_ state: NearbyLinkState) {
         if state == .ready {
-            send(.hello(version: NearbyProtocol.version, code: code, token: token, name: name))
+            send(.hello(version: NearbyProtocol.version, code: code, token: token, name: name, isReconnecting: status == .reconnecting))
             return
         }
 
@@ -184,12 +196,16 @@ final class NearbyGuestSession {
         switch message {
         case .snapshot(let snapshot):
             self.snapshot = snapshot
-            if status == .joined, snapshot.stage != .lobby {
+            playersToAdd.removeAll { name in snapshot.ownMembers.contains { $0.name == name } }
+            if snapshot.stage != .lobby {
                 notice = nil
+                playersToAdd = []
             }
             if status != .joined {
                 status = .joined
+                notice = nil
                 browser.stop()
+                playersToAdd.forEach { send(.addPlayer(name: $0)) }
             }
             if snapshot.stage == .cards, snapshot.round == seenRound {
                 // The connection dropped before the host heard about these
@@ -200,6 +216,8 @@ final class NearbyGuestSession {
         case .rejected(let reason):
             returnToBrowsing(notice: reason.message)
         case .playerNotAdded(let reason):
+            // The host answers in order, and confirmed players are no longer in the list
+            if !playersToAdd.isEmpty { playersToAdd.removeFirst() }
             notice = reason.message
         case .removed:
             returnToBrowsing(notice: "The host removed you from the game.")
@@ -210,16 +228,19 @@ final class NearbyGuestSession {
 
     private func returnToBrowsing(notice: String?) {
         closeLink()
+        let wasConnecting = status == .connecting
+        // First, so that games found below do not start another reconnection
+        status = .browsing
         self.notice = notice
-        // While connecting, the browser is still running and its list is current
-        if status != .connecting {
-            games = []
-            browser.start()
-        }
         snapshot = nil
         seenRound = nil
         seenPlayers = []
-        status = .browsing
+        playersToAdd = []
+        // While connecting, the browser is still running and its list is current
+        if !wasConnecting {
+            games = []
+            browser.start()
+        }
     }
 
     // MARK: - Reconnecting

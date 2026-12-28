@@ -159,7 +159,7 @@ final class ImposterHuntUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Game Settings"].waitForExistence(timeout: 5))
     }
 
-    func testHostingShowsACodeAndFillsOpenSpotsOnThisPhone() {
+    func testHostingWithEveryoneOnThisPhone() {
         let app = launchApp()
         app.buttons["home-nearby"].tap()
 
@@ -191,7 +191,21 @@ final class ImposterHuntUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Show Category"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
 
-        app.buttons["nearby-leave"].tap()
+        tapOnceStill(app.buttons["nearby-begin"])
+        for name in ["Alex", "Blair", "Casey"] {
+            XCTAssertTrue(app.buttons["I'm \(name)"].waitForExistence(timeout: 5))
+            tapOnceStill(app.buttons["nearby-holding-phone"])
+            tapOnceStill(app.buttons["nearby-reveal-role"])
+            tapOnceStill(app.buttons["nearby-ready"])
+        }
+        XCTAssertTrue(app.staticTexts["nearby-round-code"].exists)
+        tapOnceStill(app.buttons["nearby-check-card"])
+        tapOnceStill(app.buttons["nearby-card-of-Blair"])
+        tapOnceStill(app.buttons["nearby-reveal-role"])
+        XCTAssertTrue(app.buttons["nearby-reveal-role"].waitForNonExistence(timeout: 5))
+        tapOnceStill(app.buttons["nearby-hide-card"])
+
+        tapOnceStill(app.buttons["nearby-leave"])
         let alert = app.alerts["End the Game?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         alert.buttons["End Game"].tap()

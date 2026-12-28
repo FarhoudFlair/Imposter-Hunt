@@ -103,11 +103,13 @@ final class FakeBrowser: NearbyBrowser {
     var onGamesChange: (([NearbyGameListing]) -> Void)?
     private(set) var isRunning = false
     private unowned let network: FakeNearbyNetwork
+    private var reported: [NearbyGameListing] = []
 
     init(network: FakeNearbyNetwork) { self.network = network }
 
     func start() {
         isRunning = true
+        reported = []
         onStateChange?(.ready)
         update()
     }
@@ -116,7 +118,11 @@ final class FakeBrowser: NearbyBrowser {
 
     func update() {
         guard isRunning else { return }
-        onGamesChange?(network.advertised.map { [$0] } ?? [])
+        let games = network.advertised.map { [$0] } ?? []
+        // Like the real one, a browser that finds nothing after its start does not say so
+        guard games != reported else { return }
+        reported = games
+        onGamesChange?(games)
     }
 
     func makeLink(to gameID: String) -> NearbyLink? {

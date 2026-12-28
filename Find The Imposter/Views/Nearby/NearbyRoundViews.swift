@@ -13,12 +13,23 @@ struct NearbyPlayingView: View {
 
     @State private var isShowingCard = false
 
+    private var leaverNames: [String] {
+        snapshot.members.filter(\.hasLeft).map(\.name)
+    }
+
     var body: some View {
         RoundStartView(
             startingPlayerName: snapshot.startingPlayerName ?? "Someone",
             categoryName: snapshot.publicCategory?.name,
             categoryIcon: snapshot.publicCategory?.icon
         ) {
+            if !leaverNames.isEmpty {
+                Text("\(leaverNames.formatted()) left the game")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(.center)
+            }
+
             SecondaryButton(snapshot.isPhoneShared ? "Check a Card" : "Check My Card", icon: "eye.fill") {
                 isShowingCard = true
             }
@@ -46,10 +57,20 @@ private struct NearbyCardSheet: View {
     let snapshot: NearbySnapshot
 
     @State private var chosenID: UUID?
-    @State private var isFlipped = false
+    /// Whose card is face up. The players on this phone can change while the sheet is open,
+    /// and then the next card must not be face up already.
+    @State private var flippedID: UUID?
 
     private var playerID: UUID? {
-        snapshot.isPhoneShared ? chosenID : snapshot.yours.first
+        guard snapshot.isPhoneShared else { return snapshot.yours.first }
+        return snapshot.yours.first { $0 == chosenID }
+    }
+
+    private var isFlipped: Binding<Bool> {
+        Binding(
+            get: { playerID != nil && flippedID == playerID },
+            set: { flippedID = $0 ? playerID : nil }
+        )
     }
 
     var body: some View {
@@ -62,16 +83,17 @@ private struct NearbyCardSheet: View {
                     if snapshot.isPhoneShared {
                         sheetTitle("\(snapshot.member(playerID)?.name ?? "")'s Card")
                     }
-                    NearbyFlippableCard(card: card, isFlipped: $isFlipped)
+                    NearbyFlippableCard(card: card, isFlipped: isFlipped)
+                        .id(playerID)
                 } else {
                     sheetTitle("Whose Card?")
                     playerList
                 }
 
                 VStack(spacing: 12) {
-                    if playerID != nil, !isFlipped {
+                    if playerID != nil, !isFlipped.wrappedValue {
                         PrimaryButton("Reveal Role", icon: "eye.fill") {
-                            isFlipped = true
+                            flippedID = playerID
                         }
                         .accessibilityIdentifier("nearby-reveal-role")
                     }

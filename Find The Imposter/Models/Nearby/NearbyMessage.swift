@@ -9,7 +9,8 @@ import Foundation
 enum GuestMessage: Codable, Equatable {
     /// `token` is a random secret that lets the same phone take its seat back after a dropped connection
     /// Never remove or rename a field here: a host has to read `hello` to see that the version differs
-    case hello(version: Int, code: String, token: UUID, name: String)
+    /// `isReconnecting` is false when a player joins, and true when the phone comes back by itself
+    case hello(version: Int, code: String, token: UUID, name: String, isReconnecting: Bool)
     /// Adds a player who shares this phone
     case addPlayer(name: String)
     /// Takes a player off this phone again
@@ -32,6 +33,7 @@ enum HostMessage: Codable, Equatable {
 enum NearbyRejection: String, Codable, Equatable {
     case differentVersion
     case wrongCode
+    case tooManyWrongCodes
     case invalidName
     case nameTaken
     case gameFull
@@ -44,6 +46,8 @@ enum NearbyRejection: String, Codable, Equatable {
             return "Both phones need the same version of Imposter Hunt. Update the app and try again."
         case .wrongCode:
             return "That code doesn't match. Check the code on the host's phone."
+        case .tooManyWrongCodes:
+            return "Too many wrong codes. Wait a minute and try again."
         case .invalidName:
             return "Enter a name of \(Constants.maxPlayerNameLength) characters or fewer"
         case .nameTaken:

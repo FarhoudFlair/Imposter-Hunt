@@ -49,15 +49,21 @@ final class NearbyHostSession {
         }
     }
 
+    /// The code has only four digits, so nobody may try them all
+    static let maxWrongCodesPerMinute = 10
+
     let code: String
     let gameID: String
     private(set) var serviceState: NearbyServiceState = .starting
     private(set) var stage: NearbySnapshot.Stage = .lobby
     /// How many players the host expects, joined or not
     private(set) var playerCount = Constants.minPlayers
+    /// Why the last player the host tried to add is not in the game
+    private(set) var notice: String?
 
     private let game: GameViewModel
     private let advertiser: NearbyAdvertiser
+    private let now: () -> Date
     private var phones: [Phone]
     private var seats: [Seat]
     private var round = 0
@@ -66,18 +72,22 @@ final class NearbyHostSession {
     @ObservationIgnored private var newLinks: [ObjectIdentifier: NearbyLink] = [:]
     /// By phone ID
     @ObservationIgnored private var links: [UUID: NearbyLink] = [:]
+    /// When phones sent a wrong code in the last minute
+    @ObservationIgnored private var wrongCodeTimes: [Date] = []
 
     init(
         game: GameViewModel,
         hostName: String,
         advertiser: NearbyAdvertiser,
         code: String = NearbyProtocol.makeCode(),
-        gameID: String = UUID().uuidString
+        gameID: String = UUID().uuidString,
+        now: @escaping () -> Date = { Date() }
     ) {
         self.game = game
         self.advertiser = advertiser
         self.code = code
         self.gameID = gameID
+        self.now = now
         let phone = Phone(id: UUID(), token: nil, isConnected: true)
         phones = [phone]
         seats = [Seat(id: UUID(), phoneID: phone.id, name: hostName)]
@@ -137,6 +147,7 @@ final class NearbyHostSession {
             seats[index].hasSeenCard = false
         }
         round += 1
+        notice = nil
         stage = .cards
         broadcast()
     }
@@ -149,7 +160,7 @@ final class NearbyHostSession {
     /// Starts the round even though someone has not looked at their card
     func startPlaying() {
         guard stage == .cards else { return }
-        stage = .playing
+        startDebate()
         broadcast()
     }
 
@@ -191,12 +202,19 @@ final class NearbyHostSession {
 
     /// Adds a player who shares the host's phone
     func addPlayer(name: String) {
-        addPlayer(name: name, phoneID: phones[0].id)
+        notice = addPlayer(name: name, phoneID: phones[0].id)?.message
     }
 
-    /// Removing a phone's owner removes the phone, with everyone on it
+    func clearNotice() {
+        notice = nil
+    }
+
+    /// Removing a phone's owner removes the phone, with everyone on it. Players whose phone
+    /// is gone are not waited for any more, so the game can start without them.
     func removePlayer(id: UUID) {
         guard stage == .lobby, let seat = seats.first(where: { $0.id == id }), seat.id != seats[0].id else { return }
+        let wasConnected = isConnected(seat)
+        let seatCount = seats.count
         if isPhoneOwner(seat) {
             if let link = links.removeValue(forKey: seat.phoneID) {
                 send(.removed, over: link)
@@ -205,6 +223,9 @@ final class NearbyHostSession {
             removePhone(id: seat.phoneID)
         } else {
             seats.removeAll { $0.id == id }
+        }
+        if !wasConnected {
+            playerCount = max(Constants.minPlayers, playerCount - (seatCount - seats.count))
         }
         syncPlayers()
         broadcast()
@@ -251,26 +272,32 @@ final class NearbyHostSession {
         newLinks[linkID] = link
         link.onMessage = { [weak self, weak link] data in
             guard let self, let link,
-                  case .hello(let version, let code, let token, let name)? = NearbyProtocol.decode(GuestMessage.self, from: data)
+                  case .hello(let version, let code, let token, let name, let isReconnecting)?
+                    = NearbyProtocol.decode(GuestMessage.self, from: data)
             else { return }
             self.newLinks[linkID] = nil
-            self.welcome(link, version: version, code: code, token: token, name: name)
+            guard version == NearbyProtocol.version else { return self.reject(link, .differentVersion) }
+            self.welcome(link, code: code, token: token, name: name, isReconnecting: isReconnecting)
         }
         link.onStateChange = { [weak self] state in
             if state != .ready { self?.newLinks[linkID] = nil }
         }
     }
 
-    private func welcome(_ link: NearbyLink, version: Int, code: String, token: UUID, name: String) {
-        guard version == NearbyProtocol.version else { return reject(link, .differentVersion) }
-        guard code == self.code else { return reject(link, .wrongCode) }
+    private func welcome(_ link: NearbyLink, code: String, token: UUID, name: String, isReconnecting: Bool) {
+        if let phone = phones.first(where: { $0.token == token }) {
+            return connect(phoneID: phone.id, over: link)
+        }
+        if let rejection = check(code) { return reject(link, rejection) }
+        // The host removed this phone while it was away. Its player can still join again.
+        guard !isReconnecting else {
+            send(.removed, over: link)
+            return close(link)
+        }
 
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isValidName(name) else { return reject(link, .invalidName) }
 
-        if let phone = phones.first(where: { $0.token == token }) {
-            return connect(phoneID: phone.id, over: link)
-        }
         if let index = seats.firstIndex(where: { isSameName($0.name, name) }) {
             return claimSeat(at: index, token: token, link: link)
         }
@@ -284,6 +311,15 @@ final class NearbyHostSession {
         playerCount = max(playerCount, seats.count)
         syncPlayers()
         connect(phoneID: phone.id, over: link)
+    }
+
+    private func check(_ code: String) -> NearbyRejection? {
+        let time = now()
+        wrongCodeTimes.removeAll { time.timeIntervalSince($0) >= 60 }
+        guard wrongCodeTimes.count < Self.maxWrongCodesPerMinute else { return .tooManyWrongCodes }
+        guard code != self.code else { return nil }
+        wrongCodeTimes.append(time)
+        return .wrongCode
     }
 
     /// A phone the host does not know asks for a name that is already in the game
@@ -439,6 +475,15 @@ final class NearbyHostSession {
 
     private func startPlayingIfEveryoneIsReady() {
         guard stage == .cards, seats.allSatisfy({ $0.hasSeenCard || $0.hasLeft }) else { return }
+        startDebate()
+    }
+
+    private func startDebate() {
+        // The starting player was drawn with the cards and may have left since
+        let present = seats.indices.filter { !seats[$0].hasLeft }
+        if !present.contains(game.startingPlayerIndex), let index = present.randomElement() {
+            game.startingPlayerIndex = index
+        }
         stage = .playing
     }
 

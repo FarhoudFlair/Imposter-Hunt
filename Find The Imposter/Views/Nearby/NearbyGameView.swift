@@ -87,6 +87,13 @@ struct NearbyGameView: View {
                         .foregroundStyle(.orange)
                 }
                 .accessibilityElement(children: .combine)
+            } else if let host = nearbyGame.host, host.stage != .lobby {
+                // A player whose app was closed needs it to come back during the round
+                Text("Code \(host.code)")
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.7))
+                    .accessibilityLabel("Game code \(host.code.map(String.init).joined(separator: " "))")
+                    .accessibilityIdentifier("nearby-round-code")
             }
         }
         .padding(.horizontal, Constants.largePadding)

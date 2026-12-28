@@ -49,6 +49,39 @@ final class NearbyGameTests: XCTestCase {
         XCTAssertNil(guest.notice)
     }
 
+    func testNobodyCanTryAllTheCodes() {
+        var now = Date(timeIntervalSince1970: 0)
+        let host = NearbyHostSession(
+            game: game, hostName: "Alex", advertiser: network.makeAdvertiser(), code: "4821", now: { now }
+        )
+        let blair = join("Blair")
+        for number in 0..<NearbyHostSession.maxWrongCodesPerMinute {
+            XCTAssertEqual(hello(name: "Casey", code: "000\(number)"), .rejected(.wrongCode))
+        }
+        XCTAssertEqual(hello(name: "Casey"), .rejected(.tooManyWrongCodes), "Not even the right code works now")
+
+        network.guestLinks[0].drop()
+        network.hostLinks[0].drop()
+        scheduler.runAll()
+        XCTAssertEqual(blair.status, .joined, "A phone that is in the game still gets back in")
+
+        now += 60
+        XCTAssertEqual(join("Casey").status, .joined)
+        XCTAssertEqual(host.snapshot.members.count, 3)
+    }
+
+    func testAGameThatEndedMeanwhileIsNotListedAfterTheBackground() {
+        let host = makeHost()
+        let browser = network.makeBrowser()
+        let guest = NearbyGuestSession(name: "Blair", browser: browser, schedule: scheduler.schedule)
+        XCTAssertEqual(guest.games.count, 1)
+
+        browser.stop()
+        host.close()
+        guest.resumeFromBackground()
+        XCTAssertEqual(guest.games, [])
+    }
+
     func testTakenNamesAreRejectedWhateverTheirCase() {
         let host = makeHost()
         let guest = join(" aLEX ")
@@ -112,6 +145,39 @@ final class NearbyGameTests: XCTestCase {
 
         network.hostLinks[1].drop()
         XCTAssertEqual(host.beginIssue, .disconnected(["Casey"]))
+    }
+
+    func testAMissingPlayerCanBeRemovedToStartWithoutThem() throws {
+        let host = makeHost()
+        host.setPlayerCount(5)
+        let guests = [join("Blair"), join("Casey")]
+        guests[0].addPlayer(name: "Eli")
+        host.addPlayer(name: "Dana")
+
+        network.hostLinks[1].drop()
+        XCTAssertEqual(host.beginIssue, .disconnected(["Casey"]))
+        host.removePlayer(id: try XCTUnwrap(host.snapshot.members.first { $0.name == "Casey" }).id)
+        XCTAssertEqual(host.playerCount, 4)
+        XCTAssertNil(host.beginIssue)
+    }
+
+    func testAPhoneRemovedWhileItWasAwayDoesNotComeBackByItself() throws {
+        let host = makeHost()
+        let guests = [join("Blair"), join("Casey")]
+        let listing = try XCTUnwrap(network.advertised)
+        network.advertised = nil
+        network.guestLinks[0].drop()
+        network.hostLinks[0].drop()
+        host.removePlayer(id: try XCTUnwrap(host.snapshot.members.first { $0.name == "Blair" }).id)
+
+        network.advertised = listing
+        guests[0].resumeFromBackground()
+        XCTAssertEqual(guests[0].status, .browsing)
+        XCTAssertEqual(guests[0].notice, "The host removed you from the game.")
+        XCTAssertEqual(host.snapshot.members.map(\.name), ["Alex", "Casey"])
+
+        guests[0].join(listing, code: host.code)
+        XCTAssertEqual(guests[0].status, .joined, "Joining again on purpose works")
     }
 
     // MARK: - Dealing
@@ -305,6 +371,21 @@ final class NearbyGameTests: XCTestCase {
         XCTAssertEqual(host.snapshot.members.map(\.name), ["Alex", "Blair", "Casey"])
     }
 
+    func testAPlayerWhoLeftBeforeTheDebateDoesNotStartIt() throws {
+        let host = makeHost()
+        let guests = (2...4).map { join("Player \($0)") }
+        host.setPlayerCount(4)
+        host.beginRound()
+        game.startingPlayerIndex = 3
+        guests[2].leave()
+        look(host)
+        guests.prefix(2).forEach(look)
+
+        XCTAssertEqual(host.stage, .playing)
+        XCTAssertTrue(["Alex", "Player 2", "Player 3"].contains(try XCTUnwrap(host.snapshot.startingPlayerName)))
+        XCTAssertEqual(host.snapshot.members.filter(\.hasLeft).map(\.name), ["Player 4"])
+    }
+
     func testPlayAgainWithTooFewPlayersReturnsToTheLobby() {
         let (host, guests) = startRound()
         finishLooking(host, guests)
@@ -402,6 +483,42 @@ final class NearbyGameTests: XCTestCase {
         guest.addPlayer(name: "Dana")
         XCTAssertNil(guest.notice)
         XCTAssertEqual(guest.snapshot?.ownMembers.map(\.name), ["Blair", "Dana"])
+    }
+
+    func testTheHostHearsThatTheLastSpotWasTaken() {
+        let host = makeHost()
+        let guest = join("Blair")
+        guest.addPlayer(name: "Eli")
+        host.addPlayer(name: "Dana")
+        XCTAssertEqual(host.notice, NearbyRejection.noOpenSpot.message)
+
+        host.setPlayerCount(4)
+        host.addPlayer(name: "Dana")
+        XCTAssertNil(host.notice)
+    }
+
+    func testPlayersAddedDuringADroppedConnectionAreNotLost() throws {
+        let host = makeHost()
+        host.setPlayerCount(4)
+        let guest = join("Blair")
+        // The host is already out of reach, but neither phone has noticed
+        network.hostLinks[0].onMessage = nil
+        guest.addPlayer(name: "Casey")
+
+        let listing = network.advertised
+        network.advertised = nil
+        network.guestLinks[0].drop()
+        network.hostLinks[0].drop()
+        XCTAssertEqual(guest.status, .reconnecting)
+        guest.addPlayer(name: "Dana")
+        guest.removePlayer(id: try XCTUnwrap(guest.snapshot?.yours.first))
+        XCTAssertNotNil(guest.notice)
+
+        network.advertised = listing
+        guest.resumeFromBackground()
+        XCTAssertEqual(guest.status, .joined)
+        XCTAssertNil(guest.notice)
+        XCTAssertEqual(host.snapshot.members.map(\.name), ["Alex", "Blair", "Casey", "Dana"])
     }
 
     func testThePlayerCountStaysBetweenThePlayersInTheGameAndTwelve() {
@@ -636,7 +753,7 @@ final class NearbyGameTests: XCTestCase {
         let link = network.connect()
         var answer: HostMessage?
         link.onMessage = { answer = NearbyProtocol.decode(HostMessage.self, from: $0) }
-        if let data = NearbyProtocol.encode(GuestMessage.hello(version: version, code: code, token: UUID(), name: name)) {
+        if let data = NearbyProtocol.encode(GuestMessage.hello(version: version, code: code, token: UUID(), name: name, isReconnecting: false)) {
             link.send(data)
         }
         return answer

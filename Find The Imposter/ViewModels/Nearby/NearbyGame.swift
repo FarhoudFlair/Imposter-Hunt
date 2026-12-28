@@ -37,6 +37,16 @@ final class NearbyGame {
         guest?.status == .reconnecting
     }
 
+    /// What the player should know in the lobby, such as why someone could not be added
+    var notice: String? {
+        host?.notice ?? guest?.notice
+    }
+
+    func clearNotice() {
+        host?.clearNotice()
+        guest?.clearNotice()
+    }
+
     func hostGame(name: String) {
         guard host == nil, guest == nil else { return }
         host = NearbyHostSession(

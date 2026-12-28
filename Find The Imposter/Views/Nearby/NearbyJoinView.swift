@@ -159,5 +159,9 @@ struct NearbyJoinView: View {
         guard code.count == NearbyProtocol.codeLength else { return }
         isCodeFocused = false
         guest.join(game, code: code)
+        if guest.status == .browsing {
+            // The game is gone, so there was nothing to try the code on
+            code = ""
+        }
     }
 }
