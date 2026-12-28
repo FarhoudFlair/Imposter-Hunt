@@ -53,3 +53,12 @@ struct NearbyGameListing: Identifiable, Hashable {
     let id: String
     let hostName: String
 }
+
+/// Runs work after a delay; tests pass their own
+typealias NearbyScheduler = (TimeInterval, @escaping () -> Void) -> Void
+
+enum NearbyTimer {
+    static let mainQueue: NearbyScheduler = { delay, work in
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+}

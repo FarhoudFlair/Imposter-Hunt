@@ -70,6 +70,20 @@ final class NearbyGameTests: XCTestCase {
         XCTAssertEqual(host.snapshot.members.count, 3)
     }
 
+    func testConnectionsThatNeverSayHelloAreClosed() {
+        let host = makeHost()
+        let silent = (0..<NearbyHostSession.maxSilentLinks).map { _ in network.connect() }
+        XCTAssertTrue(silent.allSatisfy { !$0.isClosed })
+        XCTAssertTrue(network.connect().isClosed, "One too many")
+
+        scheduler.runAll()
+        XCTAssertTrue(silent.allSatisfy(\.isClosed))
+        let blair = join("Blair")
+        scheduler.runAll()
+        XCTAssertEqual(blair.status, .joined, "Whoever said hello stays")
+        XCTAssertEqual(host.snapshot.members.count, 2)
+    }
+
     func testAGameThatEndedMeanwhileIsNotListedAfterTheBackground() {
         let host = makeHost()
         let browser = network.makeBrowser()
@@ -692,7 +706,9 @@ final class NearbyGameTests: XCTestCase {
     // MARK: - Helpers
 
     private func makeHost() -> NearbyHostSession {
-        NearbyHostSession(game: game, hostName: "Alex", advertiser: network.makeAdvertiser(), code: "4821")
+        NearbyHostSession(
+            game: game, hostName: "Alex", advertiser: network.makeAdvertiser(), code: "4821", schedule: scheduler.schedule
+        )
     }
 
     private func makeGuest(_ name: String) -> NearbyGuestSession {

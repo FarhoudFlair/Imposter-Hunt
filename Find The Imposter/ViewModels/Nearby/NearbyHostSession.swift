@@ -51,6 +51,9 @@ final class NearbyHostSession {
 
     /// The code has only four digits, so nobody may try them all
     static let maxWrongCodesPerMinute = 10
+    /// A phone says hello as soon as it is connected
+    static let maxSilentLinks = 24
+    static let helloTimeout: TimeInterval = 10
 
     let code: String
     let gameID: String
@@ -64,6 +67,7 @@ final class NearbyHostSession {
     private let game: GameViewModel
     private let advertiser: NearbyAdvertiser
     private let now: () -> Date
+    private let schedule: NearbyScheduler
     private var phones: [Phone]
     private var seats: [Seat]
     private var round = 0
@@ -81,13 +85,15 @@ final class NearbyHostSession {
         advertiser: NearbyAdvertiser,
         code: String = NearbyProtocol.makeCode(),
         gameID: String = UUID().uuidString,
-        now: @escaping () -> Date = { Date() }
+        now: @escaping () -> Date = { Date() },
+        schedule: @escaping NearbyScheduler = NearbyTimer.mainQueue
     ) {
         self.game = game
         self.advertiser = advertiser
         self.code = code
         self.gameID = gameID
         self.now = now
+        self.schedule = schedule
         let phone = Phone(id: UUID(), token: nil, isConnected: true)
         phones = [phone]
         seats = [Seat(id: UUID(), phoneID: phone.id, name: hostName)]
@@ -268,8 +274,14 @@ final class NearbyHostSession {
     }
 
     private func accept(_ link: NearbyLink) {
+        guard newLinks.count < Self.maxSilentLinks else { return close(link) }
         let linkID = ObjectIdentifier(link)
         newLinks[linkID] = link
+        schedule(Self.helloTimeout) { [weak self, weak link] in
+            guard let self, let link, self.newLinks[linkID] === link else { return }
+            self.newLinks[linkID] = nil
+            self.close(link)
+        }
         link.onMessage = { [weak self, weak link] data in
             guard let self, let link,
                   case .hello(let version, let code, let token, let name, let isReconnecting)?

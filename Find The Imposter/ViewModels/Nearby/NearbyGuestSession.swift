@@ -17,9 +17,6 @@ final class NearbyGuestSession {
         case reconnecting
     }
 
-    /// Runs work on the main queue after a delay; tests pass their own
-    typealias Scheduler = (TimeInterval, @escaping () -> Void) -> Void
-
     static let connectTimeout: TimeInterval = 10
     static let reconnectTimeout: TimeInterval = 5
     static let reconnectDelay: TimeInterval = 1
@@ -35,7 +32,7 @@ final class NearbyGuestSession {
     let name: String
 
     private let browser: NearbyBrowser
-    private let schedule: Scheduler
+    private let schedule: NearbyScheduler
     @ObservationIgnored private let token = UUID()
     @ObservationIgnored private var gameID = ""
     @ObservationIgnored private var code = ""
@@ -51,9 +48,7 @@ final class NearbyGuestSession {
     init(
         name: String,
         browser: NearbyBrowser,
-        schedule: @escaping Scheduler = { delay, work in
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-        }
+        schedule: @escaping NearbyScheduler = NearbyTimer.mainQueue
     ) {
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.browser = browser
