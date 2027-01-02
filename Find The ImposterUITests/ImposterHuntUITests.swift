@@ -94,6 +94,34 @@ final class ImposterHuntUITests: XCTestCase {
         XCTAssertFalse(nextButton.isEnabled)
     }
 
+    func testGoingBackWhileTypingANameReturnsHome() {
+        let app = launchApp()
+        tapOnceStill(app.buttons["home-start-game"])
+        enter("Alex", into: app.textFields["Player 1"])
+
+        app.buttons["Back"].tap()
+
+        XCTAssertTrue(app.buttons["home-start-game"].waitForExistence(timeout: 5))
+    }
+
+    func testRemovingAPlayerWhileTypingKeepsTheOtherNames() {
+        let app = launchApp()
+        tapOnceStill(app.buttons["home-start-game"])
+        enter("Alex", into: app.textFields["Player 1"])
+        // The new row takes the keyboard by itself
+        app.buttons["Add Player"].tap()
+        let lastField = app.textFields["Player 4"]
+        XCTAssertTrue(lastField.waitForExistence(timeout: 5))
+        let hasKeyboard = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: lastField)
+        wait(for: [hasKeyboard], timeout: 30)
+
+        let removeButtons = app.buttons.matching(NSPredicate(format: "label == %@", "Close"))
+        tapOnceStill(removeButtons.element(boundBy: removeButtons.count - 1))
+
+        XCTAssertTrue(app.staticTexts["3 players"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Player 1"].value as? String, "Alex")
+    }
+
     func testNamesAsWeGoAsksEachPlayerForAUniqueName() {
         let app = launchApp(enterNamesWhilePassing: true)
         app.buttons["home-start-game"].tap()

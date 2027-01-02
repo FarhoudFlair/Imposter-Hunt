@@ -2,8 +2,8 @@
 
 **App Name:** Imposter Hunt
 **Primary Category:** Games
-**Version:** 1.0
-**Build:** 2
+**Version:** 1.1
+**Build:** 8
 
 ## Subtitle (30 characters max)
 Party word game for friends
@@ -26,7 +26,7 @@ How to play
 Features
 - Play on one shared iPhone, on everyone's own iPhone, or a mix, with no internet needed
 - Someone without an iPhone? Any player can add them to their phone and pass it over
-- 23 categories with 2,070 curated, family-safe words
+- 23 categories with 1,754 curated, family-safe words
 - Add your own custom words (local only)
 - Three imposter hint modes including "only the starting player"
 - Accessible with VoiceOver, Reduce Motion support, and Dynamic Type
