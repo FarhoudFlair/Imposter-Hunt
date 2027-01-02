@@ -26,7 +26,7 @@ How to play
 Features
 - Play on one shared iPhone, on everyone's own iPhone, or a mix, with no internet needed
 - Someone without an iPhone? Any player can add them to their phone and pass it over
-- 23 categories with 1,754 curated, family-safe words
+- 24 categories with 1,838 curated, family-safe words
 - Add your own custom words (local only)
 - Three imposter hint modes including "only the starting player"
 - Accessible with VoiceOver, Reduce Motion support, and Dynamic Type
