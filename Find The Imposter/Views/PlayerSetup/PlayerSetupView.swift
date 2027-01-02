@@ -134,8 +134,6 @@ struct PlayerSetupView: View {
 
     @ViewBuilder
     private var playerList: some View {
-        @Bindable var viewModel = viewModel
-
         // Player List (at most 12 rows, so a plain VStack keeps every row focusable)
         ScrollViewReader { proxy in
             ScrollView {
@@ -143,7 +141,11 @@ struct PlayerSetupView: View {
                     ForEach(viewModel.players.indices, id: \.self) { index in
                         PlayerRowView(
                             playerNumber: index + 1,
-                            name: $viewModel.players[index].name,
+                            // A focused field still reads its name while its row animates away
+                            name: Binding(
+                                get: { viewModel.players.indices.contains(index) ? viewModel.players[index].name : "" },
+                                set: { viewModel.updatePlayerName(at: index, name: $0) }
+                            ),
                             canRemove: viewModel.players.count > Constants.minPlayers,
                             isFocused: focusedPlayerIndex == index,
                             onRemove: {

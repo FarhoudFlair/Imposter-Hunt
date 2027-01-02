@@ -20,14 +20,31 @@ final class ImposterHuntUITests: XCTestCase {
         return app
     }
 
+    /// Taps an element once its screen has finished sliding in; a tap during the slide is often lost
+    private func tapOnceStill(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        for _ in 0..<20 {
+            let frame = element.frame
+            Thread.sleep(forTimeInterval: 0.3)
+            if element.frame == frame { break }
+        }
+        element.tap()
+    }
+
+    /// Types once the field has the keyboard, which can take seconds to appear the first time
+    private func enter(_ text: String, into field: XCUIElement) {
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        let hasKeyboard = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: field)
+        wait(for: [hasKeyboard], timeout: 30)
+        field.typeText(text)
+    }
+
     private func enterPlayersAndReachGameSettings(in app: XCUIApplication) {
         app.buttons["home-start-game"].tap()
 
         for (index, name) in ["Alex", "Blair", "Casey"].enumerated() {
-            let field = app.textFields["Player \(index + 1)"]
-            XCTAssertTrue(field.waitForExistence(timeout: 5))
-            field.tap()
-            field.typeText(name)
+            enter(name, into: app.textFields["Player \(index + 1)"])
         }
 
         if app.keyboards.buttons["Next"].exists {
@@ -63,10 +80,7 @@ final class ImposterHuntUITests: XCTestCase {
         app.buttons["home-start-game"].tap()
 
         for (index, name) in ["Alex", "Alex", "Casey"].enumerated() {
-            let field = app.textFields["Player \(index + 1)"]
-            XCTAssertTrue(field.waitForExistence(timeout: 5))
-            field.tap()
-            field.typeText(name)
+            enter(name, into: app.textFields["Player \(index + 1)"])
         }
 
         if app.keyboards.buttons["Next"].exists {
@@ -80,11 +94,39 @@ final class ImposterHuntUITests: XCTestCase {
         XCTAssertFalse(nextButton.isEnabled)
     }
 
+    func testGoingBackWhileTypingANameReturnsHome() {
+        let app = launchApp()
+        tapOnceStill(app.buttons["home-start-game"])
+        enter("Alex", into: app.textFields["Player 1"])
+
+        app.buttons["Back"].tap()
+
+        XCTAssertTrue(app.buttons["home-start-game"].waitForExistence(timeout: 5))
+    }
+
+    func testRemovingAPlayerWhileTypingKeepsTheOtherNames() {
+        let app = launchApp()
+        tapOnceStill(app.buttons["home-start-game"])
+        enter("Alex", into: app.textFields["Player 1"])
+        // The new row takes the keyboard by itself
+        app.buttons["Add Player"].tap()
+        let lastField = app.textFields["Player 4"]
+        XCTAssertTrue(lastField.waitForExistence(timeout: 5))
+        let hasKeyboard = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: lastField)
+        wait(for: [hasKeyboard], timeout: 30)
+
+        let removeButtons = app.buttons.matching(NSPredicate(format: "label == %@", "Close"))
+        tapOnceStill(removeButtons.element(boundBy: removeButtons.count - 1))
+
+        XCTAssertTrue(app.staticTexts["3 players"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Player 1"].value as? String, "Alex")
+    }
+
     func testNamesAsWeGoAsksEachPlayerForAUniqueName() {
         let app = launchApp(enterNamesWhilePassing: true)
         app.buttons["home-start-game"].tap()
 
-        app.buttons["Increase player count"].tap()
+        tapOnceStill(app.buttons["Increase player count"])
         XCTAssertTrue(app.staticTexts["4 players"].waitForExistence(timeout: 5))
         app.buttons["player-setup-next"].tap()
         beginRoleReveal(in: app)
@@ -94,16 +136,15 @@ final class ImposterHuntUITests: XCTestCase {
         app.buttons["pass-phone-ready"].tap()
         XCTAssertTrue(app.staticTexts["Enter your name"].waitForExistence(timeout: 5))
 
-        nameField.tap()
-        nameField.typeText("Alex\n")
+        enter("Alex\n", into: nameField)
         let revealButton = app.buttons["reveal-role"]
         XCTAssertTrue(revealButton.waitForExistence(timeout: 5))
         revealButton.tap()
-        app.buttons["role-reveal-next"].tap()
+        let nextPlayerButton = app.buttons["role-reveal-next"]
+        XCTAssertTrue(nextPlayerButton.waitForExistence(timeout: 5))
+        nextPlayerButton.tap()
 
-        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
-        nameField.tap()
-        nameField.typeText("alex\n")
+        enter("alex\n", into: nameField)
         XCTAssertTrue(app.staticTexts["Another player already has that name"].waitForExistence(timeout: 5))
         XCTAssertFalse(revealButton.exists)
     }
@@ -144,6 +185,59 @@ final class ImposterHuntUITests: XCTestCase {
         alert.buttons["Return to Settings"].tap()
 
         XCTAssertTrue(app.staticTexts["Game Settings"].waitForExistence(timeout: 5))
+    }
+
+    func testHostingWithEveryoneOnThisPhone() {
+        let app = launchApp()
+        app.buttons["home-nearby"].tap()
+
+        let hostButton = app.buttons["nearby-host"]
+        XCTAssertTrue(hostButton.waitForExistence(timeout: 5))
+        XCTAssertFalse(hostButton.isEnabled)
+        XCTAssertFalse(app.buttons["nearby-join"].isEnabled)
+
+        enter("Alex\n", into: app.textFields["nearby-name"])
+        XCTAssertTrue(hostButton.isEnabled)
+        hostButton.tap()
+
+        let code = app.staticTexts["nearby-host-code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertEqual(code.label.filter(\.isNumber).count, 4)
+        XCTAssertTrue(app.staticTexts["2 spots are still open"].exists)
+        XCTAssertFalse(app.buttons["nearby-begin"].isEnabled)
+
+        for name in ["Blair", "Casey"] {
+            tapOnceStill(app.buttons["nearby-open-spot-0"])
+            let field = app.textFields["nearby-shared-name"]
+            enter("\(name)\n", into: field)
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Remove \(name)"].waitForExistence(timeout: 5))
+        }
+        XCTAssertTrue(app.buttons["nearby-begin"].isEnabled)
+
+        app.buttons["nearby-settings"].tap()
+        XCTAssertTrue(app.staticTexts["Show Category"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+
+        tapOnceStill(app.buttons["nearby-begin"])
+        for name in ["Alex", "Blair", "Casey"] {
+            XCTAssertTrue(app.buttons["I'm \(name)"].waitForExistence(timeout: 5))
+            tapOnceStill(app.buttons["nearby-holding-phone"])
+            tapOnceStill(app.buttons["nearby-reveal-role"])
+            tapOnceStill(app.buttons["nearby-ready"])
+        }
+        XCTAssertTrue(app.staticTexts["nearby-round-code"].exists)
+        tapOnceStill(app.buttons["nearby-check-card"])
+        tapOnceStill(app.buttons["nearby-card-of-Blair"])
+        tapOnceStill(app.buttons["nearby-reveal-role"])
+        XCTAssertTrue(app.buttons["nearby-reveal-role"].waitForNonExistence(timeout: 5))
+        tapOnceStill(app.buttons["nearby-hide-card"])
+
+        tapOnceStill(app.buttons["nearby-leave"])
+        let alert = app.alerts["End the Game?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["End Game"].tap()
+        XCTAssertTrue(app.buttons["home-start-game"].waitForExistence(timeout: 5))
     }
 
     func testSettingsExposeCustomWordsAndPrivacyPolicy() {

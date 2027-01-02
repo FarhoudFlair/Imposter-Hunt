@@ -27,6 +27,7 @@
 		23D8CDDF2F05071200D473D4 /* Find The Imposter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Find The Imposter.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		94A2FB205CB9409EAAB046FE /* Find The ImposterTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Find The ImposterTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FDE2210F0EF4F13A1F2C442 /* Find The ImposterUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Find The ImposterUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A41C5D0E7B3F4E62908D1F77 /* Imposter-Hunt-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Imposter-Hunt-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -90,6 +91,7 @@
 		23D8CDD62F05071200D473D4 = {
 			isa = PBXGroup;
 			children = (
+				A41C5D0E7B3F4E62908D1F77 /* Imposter-Hunt-Info.plist */,
 				23D8CDE12F05071200D473D4 /* Find The Imposter */,
 				8B5FE55188F143A88CFF56D2 /* Find The ImposterTests */,
 				1DE06BAE51C14C8BAEC30F50 /* Find The ImposterUITests */,
@@ -412,10 +414,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 23TQMQNW28;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Imposter-Hunt-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Imposter Hunt";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
@@ -427,7 +430,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-Imposter";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -444,10 +447,11 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 23TQMQNW28;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Imposter-Hunt-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Imposter Hunt";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
@@ -459,7 +463,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "FarhoudTalebi.Find-The-Imposter";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

@@ -10,7 +10,6 @@ import SwiftUI
 /// Pre-game configuration screen
 struct GameSettingsView: View {
     @Environment(GameViewModel.self) private var viewModel
-    @State private var isManagingCustomWords = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,84 +22,9 @@ struct GameSettingsView: View {
                 .padding(.bottom, 16)
 
             ScrollView {
-                VStack(spacing: 24) {
-                    // Imposter Count Section
-                    SettingsSection(title: "Number of Imposters", icon: "eye.slash.fill") {
-                        CountPicker(
-                            count: Binding(
-                                get: { viewModel.imposterCount },
-                                set: { viewModel.imposterCount = $0 }
-                            ),
-                            range: 1...viewModel.maxImposters,
-                            accessibilityNoun: "imposter count"
-                        )
-                    }
-
-                    // Category Visibility Section
-                    SettingsSection(title: "Show Category", icon: "tag.fill") {
-                        ModePicker(
-                            title: "Show Category",
-                            selection: Binding(
-                                get: { viewModel.settings.categoryMode },
-                                set: { viewModel.settings.categoryMode = $0 }
-                            ),
-                            displayName: \.displayName,
-                            description: \.description
-                        )
-                    }
-
-                    // Imposter Clue Section
-                    SettingsSection(title: "Imposter Clue", icon: "lightbulb.fill") {
-                        ModePicker(
-                            title: "Imposter Clue",
-                            selection: Binding(
-                                get: { viewModel.settings.clueMode },
-                                set: { viewModel.settings.clueMode = $0 }
-                            ),
-                            displayName: \.displayName,
-                            description: \.description
-                        )
-                    }
-
-                    // Difficulty Section
-                    SettingsSection(title: "Word Difficulty", icon: "flame.fill") {
-                        DifficultyPickerView()
-                    }
-
-                    // Categories Section
-                    SettingsSection(title: "Categories", icon: "square.grid.2x2.fill") {
-                        CategoryPickerView()
-                    }
-
-                    SettingsSection(title: "Custom Words", icon: "heart.text.square") {
-                        Button {
-                            isManagingCustomWords = true
-                            viewModel.hapticsService.lightTap()
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("Manage Custom Words")
-                                        .font(.body)
-                                        .fontWeight(.medium)
-                                    Text(customWordCountText)
-                                        .font(.caption)
-                                        .foregroundStyle(.white.opacity(0.5))
-                                }
-
-                                Spacer()
-
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.4))
-                            }
-                            .foregroundStyle(.white)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, Constants.largePadding)
-                .padding(.bottom, 120)
+                GameOptionsView()
+                    .padding(.horizontal, Constants.largePadding)
+                    .padding(.bottom, 120)
             }
 
             Spacer()
@@ -149,6 +73,91 @@ struct GameSettingsView: View {
                 .offset(y: -50)
             )
         }
+    }
+}
+
+/// The game options, shown before a pass-the-phone game and in the lobby of a nearby game
+struct GameOptionsView: View {
+    @Environment(GameViewModel.self) private var viewModel
+    @State private var isManagingCustomWords = false
+
+    var body: some View {
+        VStack(spacing: 24) {
+            // Imposter Count Section
+            SettingsSection(title: "Number of Imposters", icon: "eye.slash.fill") {
+                CountPicker(
+                    count: Binding(
+                        get: { viewModel.imposterCount },
+                        set: { viewModel.imposterCount = $0 }
+                    ),
+                    range: 1...viewModel.maxImposters,
+                    accessibilityNoun: "imposter count"
+                )
+            }
+
+            // Category Visibility Section
+            SettingsSection(title: "Show Category", icon: "tag.fill") {
+                ModePicker(
+                    title: "Show Category",
+                    selection: Binding(
+                        get: { viewModel.settings.categoryMode },
+                        set: { viewModel.settings.categoryMode = $0 }
+                    ),
+                    displayName: \.displayName,
+                    description: \.description
+                )
+            }
+
+            // Imposter Clue Section
+            SettingsSection(title: "Imposter Clue", icon: "lightbulb.fill") {
+                ModePicker(
+                    title: "Imposter Clue",
+                    selection: Binding(
+                        get: { viewModel.settings.clueMode },
+                        set: { viewModel.settings.clueMode = $0 }
+                    ),
+                    displayName: \.displayName,
+                    description: \.description
+                )
+            }
+
+            // Difficulty Section
+            SettingsSection(title: "Word Difficulty", icon: "flame.fill") {
+                DifficultyPickerView()
+            }
+
+            // Categories Section
+            SettingsSection(title: "Categories", icon: "square.grid.2x2.fill") {
+                CategoryPickerView()
+            }
+
+            SettingsSection(title: "Custom Words", icon: "heart.text.square") {
+                Button {
+                    isManagingCustomWords = true
+                    viewModel.hapticsService.lightTap()
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Manage Custom Words")
+                                .font(.body)
+                                .fontWeight(.medium)
+                            Text(customWordCountText)
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.5))
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.4))
+                    }
+                    .foregroundStyle(.white)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
         .sheet(isPresented: $isManagingCustomWords) {
             CustomWordsView()
         }
@@ -158,7 +167,6 @@ struct GameSettingsView: View {
         let count = viewModel.customWordService.wordCount
         return "\(count) word\(count == 1 ? "" : "s")"
     }
-
 }
 
 /// A section container for settings

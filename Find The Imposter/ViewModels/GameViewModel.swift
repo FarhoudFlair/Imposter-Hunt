@@ -94,6 +94,13 @@ class GameViewModel {
     var showWordReveal: Bool = false
     var cameFromEndGame: Bool = false
 
+    // MARK: - Nearby Play
+
+    /// Set while the game runs over several phones
+    private(set) var nearbyGame: NearbyGame?
+    /// This player's name for nearby games; kept in memory only
+    var nearbyPlayerName: String = ""
+
     // MARK: - Dependencies
 
     let settings: GameSettings
@@ -332,6 +339,13 @@ class GameViewModel {
         hapticsService.mediumTap()
     }
 
+    func startNearbyGame() {
+        nearbyGame = NearbyGame(game: self)
+        gamePhase = .nearby
+        audioService.play(.buttonTap)
+        hapticsService.mediumTap()
+    }
+
     func proceedToSettings() {
         guard canProceedToGameSettings else { return }
         for index in players.indices {
@@ -441,6 +455,12 @@ class GameViewModel {
     }
 
     func cancelRoleReveal() {
+        clearRound()
+        gamePhase = .gameSettings
+    }
+
+    /// Clears the roles and the secret word, keeping the players and settings
+    func clearRound() {
         for index in players.indices {
             players[index].isImposter = false
             players[index].hasRevealedRole = false
@@ -455,7 +475,6 @@ class GameViewModel {
         showImposterReveal = false
         showWordReveal = false
         cameFromEndGame = false
-        gamePhase = .gameSettings
     }
 
     func playerReady() {
@@ -547,6 +566,8 @@ class GameViewModel {
     }
 
     func returnHome() {
+        nearbyGame?.leave()
+        nearbyGame = nil
         resetGame()
         gamePhase = .home
         audioService.play(.buttonTap)
